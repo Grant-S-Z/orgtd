@@ -80,6 +80,7 @@ class AppStrings(private val en: Boolean) {
     val timeNotSet = s("未设置", "Not set")
     val setTime = s("设置时间", "Set time")
     val clearTime = s("清除时间", "Clear time")
+    val clear = s("清除", "Clear")
     val postpone = s("推迟到明天", "Postpone to tomorrow")
     val postponeIn3Days = s("推迟 3 天", "Postpone 3 days")
     val postponeInWeek = s("推迟一周", "Postpone a week")

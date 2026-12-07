@@ -40,6 +40,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
@@ -86,6 +88,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
@@ -129,6 +136,10 @@ private enum class Range { Today, Week, All, Completed }
 private val TASK_ORDER: Comparator<TaskUi> = compareBy<TaskUi> { it.done }
     .thenBy { it.date ?: LocalDate.MAX }
     .thenBy { it.time ?: LocalTime.MAX }
+
+/** 列表底部留出 FAB 的高度，避免最后一项被遮住。 */
+private val TASK_LIST_PADDING = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp)
+private val TASK_LIST_PADDING_APPLE = PaddingValues(top = 8.dp, bottom = 96.dp)
 
 private fun Range.label(strings: AppStrings): String = when (this) {
     Range.Today -> strings.today
@@ -304,7 +315,7 @@ fun OrgtdApp(
 
             when {
                 !state.folderSelected -> FolderPrompt(onPickFolder, onCreateInternalFile)
-                state.loading -> Loading()
+                state.loading && state.tasks.isEmpty() -> Loading()
                 state.missingFile -> MissingFile(fileName, onPickFolder, onCreateFileInFolder)
                 inDetail -> ListTasks(
                     state = state,
@@ -329,6 +340,7 @@ fun OrgtdApp(
                     onOpen = { editingLine = it },
                     onPostpone = { onPostponeTask(it, 1) },
                     onArchiveAllCompleted = onArchiveAllCompleted,
+                    onRefresh = onRefresh,
                 )
 
                 tab == Tab.Lists -> ListsTab(
@@ -341,6 +353,7 @@ fun OrgtdApp(
                     onDelete = { line -> deletingLine = line },
                     onMove = onMoveList,
                     onReorder = onReorderList,
+                    onRefresh = onRefresh,
                 )
                 else -> SearchTab(
                     state = state,
@@ -485,11 +498,17 @@ private fun TodayTab(
     onOpen: (Int) -> Unit,
     onPostpone: (Int) -> Unit,
     onArchiveAllCompleted: () -> Unit,
+    onRefresh: () -> Unit,
 ) {
     val strings = LocalStrings.current
     val today = LocalDate.now()
     RangeSelector(rangeIndex, onRangeChange)
 
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = state.loading,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize(),
+    ) {
     when (Range.entries[rangeIndex]) {
         Range.Today -> GroupedTaskList(state.today, today, onToggle, onOpen, onPostpone, strings.noTasksToday)
         Range.Week -> GroupedTaskList(state.week, today, onToggle, onOpen, onPostpone, strings.noTasksWeek)
@@ -551,6 +570,7 @@ private fun TodayTab(
             emptyText = strings.noOpenTasks,
         )
     }
+    }
 }
 
 @Composable
@@ -592,7 +612,7 @@ private fun ListTasks(
         return
     }
 
-    LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+    LazyColumn(contentPadding = TASK_LIST_PADDING) {
         items(direct, key = { it.line }) { task ->
             SwipeableTaskRow(task, LocalDate.now(), onToggle, onOpen, onPostpone)
         }
@@ -656,13 +676,17 @@ private fun ProjectHeader(
     val strings = LocalStrings.current
     Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = if (collapsed) "▸" else "▾",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clickable(onClick = onToggleCollapse),
+            val arrow by animateFloatAsState(if (collapsed) -90f else 0f, tween(150), label = "projectArrow")
+            Icon(
+                imageVector = Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .size(20.dp)
+                    .rotate(arrow)
+                    .clickable(onClick = onToggleCollapse),
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(2.dp))
             Text(
                 text = group.name,
                 style = MaterialTheme.typography.titleSmall,
@@ -724,6 +748,7 @@ private fun ListsTab(
     onDelete: (Int) -> Unit,
     onMove: (Int, Int) -> Unit,
     onReorder: (Int, Int) -> Unit,
+    onRefresh: () -> Unit,
 ) {
     val strings = LocalStrings.current
     val lists = state.lists
@@ -780,11 +805,16 @@ private fun ListsTab(
         dragOffset = 0f
     }
 
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = state.loading,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize(),
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(vertical = 8.dp),
+            .padding(start = 0.dp, top = 8.dp, bottom = 96.dp),
     ) {
         val grouped = LocalAppleStyle.current
         if (grouped) IosGroup {
@@ -817,6 +847,7 @@ private fun ListsTab(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -829,15 +860,28 @@ private fun ReorderableRow(
     onDragEnd: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
     Box(
         modifier = Modifier
             .zIndex(if (dragging) 1f else 0f)
             .offset { IntOffset(0, if (dragging) dragOffset.roundToInt() else 0) }
+            .graphicsLayer {
+                if (dragging) {
+                    shadowElevation = with(density) { 10.dp.toPx() }
+                    scaleX = 1.02f
+                    scaleY = 1.02f
+                }
+            }
+            .background(if (dragging) MaterialTheme.colorScheme.surface else androidx.compose.ui.graphics.Color.Transparent)
             .then(
                 if (enabled) {
                     Modifier.pointerInput(Unit) {
                         detectDragGesturesAfterLongPress(
-                            onDragStart = { onDragStart() },
+                            onDragStart = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onDragStart()
+                            },
                             onDragEnd = { onDragEnd() },
                             onDragCancel = { onDragEnd() },
                             onDrag = { change, amount ->
@@ -863,15 +907,29 @@ private fun SearchTab(
 ) {
     val strings = LocalStrings.current
     var query by rememberSaveable { mutableStateOf("") }
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
             label = { Text(strings.searchFieldLabel) },
             singleLine = true,
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            trailingIcon = if (query.isNotEmpty()) {
+                {
+                    IconButton(onClick = { query = "" }) {
+                        Icon(Icons.Filled.Clear, contentDescription = strings.clear)
+                    }
+                }
+            } else {
+                null
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(16.dp)
+                .focusRequester(focusRequester),
         )
         if (query.isBlank()) {
             EmptyHint(strings.searchPrompt)
@@ -929,7 +987,7 @@ private fun GroupedTaskList(
 
     var collapsed by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val groups = tasks.groupBy { it.groupingPath(strings.ungrouped) }
-    LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+    LazyColumn(contentPadding = TASK_LIST_PADDING) {
         groups.forEach { (name, groupTasks) ->
             val isCollapsed = name in collapsed
             item(key = "header-$name") {
@@ -965,12 +1023,16 @@ private fun CollapsibleHeader(
             .padding(top = 16.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = if (collapsed) "▸" else "▾",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
+        val arrow by animateFloatAsState(if (collapsed) -90f else 0f, tween(150), label = "groupArrow")
+        Icon(
+            imageVector = Icons.Filled.KeyboardArrowDown,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .size(20.dp)
+                .rotate(arrow),
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(2.dp))
         Text(
             text = name,
             style = MaterialTheme.typography.labelLarge,
@@ -1001,7 +1063,7 @@ private fun TaskList(
     }
 
     if (LocalAppleStyle.current) {
-        LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
+        LazyColumn(contentPadding = TASK_LIST_PADDING_APPLE) {
             itemsIndexed(tasks, key = { _, task -> task.line }) { index, task ->
                 val first = index == 0
                 val last = index == tasks.lastIndex
@@ -1028,7 +1090,7 @@ private fun TaskList(
         return
     }
 
-    LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+    LazyColumn(contentPadding = TASK_LIST_PADDING) {
         items(tasks, key = { it.line }) { task ->
             SwipeableTaskRow(task, today, onToggle, onOpen, onPostpone, Modifier.animateItem())
         }

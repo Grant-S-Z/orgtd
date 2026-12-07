@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.height
@@ -40,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.orgtd.TaskUi
+import dev.orgtd.projectPath
 import java.time.LocalDate
 import java.time.Instant
 import java.time.LocalTime
@@ -77,7 +79,17 @@ fun AddTaskDialog(
                 )
 
                 Spacer(Modifier.height(12.dp))
-                Text(strings.dateLabel, style = MaterialTheme.typography.labelLarge)
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(strings.dateLabel, style = MaterialTheme.typography.labelLarge)
+                    if (date != null && date != today && date != today.plusDays(1)) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = strings.formatDate(date, today),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
@@ -215,9 +227,20 @@ fun TaskSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp),
         ) {
+            task.projectPath()?.let { path ->
+                Text(
+                    text = path,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+            }
+
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },

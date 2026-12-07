@@ -638,3 +638,14 @@ material3 1.5 提供 `ExperimentalMaterial3ExpressiveApi`（新的动效方案�
 - 点击勾选不再立刻消失：先显示删除线 + 淡出 120ms，再提交写操作；失败侧 700ms 后恢复。
 - 所有任务列表（今天/本周/全部分组、清单详情、已完成、搜索）都加 `Modifier.animateItem()`；Apple 风格的 TaskList 从「一个 IosGroup item」改成「逐行 Surface 卡片（首尾圆角、行间分隔线）」，这样每一行都能独立做移除/移位动画。
 - 通知/桌面组件的完成不涉及界面动画，继续复用 `TaskMutations`。
+
+## 43. 又一轮 UI 打磨（2026-12-08）
+
+- 列表 `contentPadding` 底部留 96dp，避免最后一项被 FAB 遮住；Lists 页同步。
+- 初次加载才显示全屏 Loading，刷新时保留列表；今天页与清单页接入 Material3 `PullToRefreshBox`，下拉即刷新。
+- 搜索页：自动聚焦输入框、leading 搜索图标、有内容时显示清除按钮、键盘 imeAction=Search。
+- 分组/项目折叠箭头从字符 `▾/▸` 换成 `KeyboardArrowDown` 图标 + 旋转动画。
+- Lists 拖拽：开始拖动时触觉反馈，拖动行浮起（shadow + 轻微缩放 + surface 背景）。
+- 任务详情底部弹层可滚动并 `imePadding()`，小屏或键盘弹出时按钮不会被挡；顶部显示 `Work / IRF` 项目路径。
+- 新建任务：选择任意日期后，在「日期」标签旁显示格式化后的日期。
+- 「本周」语义修正：从「未来 7 天」改为当前自然周（周一开始）的剩余天数，补单测。

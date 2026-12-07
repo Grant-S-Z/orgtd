@@ -119,8 +119,12 @@ data class UiState(
     val week: List<TaskUi>
         get() {
             val today = LocalDate.now()
+            // 自然周（周一开始）：只显示今天之后、本周末之前的任务
+            val daysUntilSunday = 7 - today.dayOfWeek.value
+            val endOfWeek = today.plusDays(daysUntilSunday.toLong())
             return tasks.filter {
-                !it.done && !it.projectCompleted && it.date != null && it.date.isAfter(today) && !it.date.isAfter(today.plusDays(7))
+                !it.done && !it.projectCompleted && it.date != null &&
+                    it.date.isAfter(today) && !it.date.isAfter(endOfWeek)
             }.sortedWith(BY_DATE_THEN_TIME)
         }
 

@@ -55,6 +55,23 @@ class UiStateTest {
     }
 
     @Test
+    fun `本周只包含本自然周剩余天数`() {
+        val today = LocalDate.now()
+        val endOfWeek = today.plusDays((7 - today.dayOfWeek.value).toLong())
+        val nextMonday = endOfWeek.plusDays(1)
+        val state = UiState(
+            tasks = listOf(
+                timed(1, today, null),
+                timed(2, endOfWeek, null),
+                timed(3, nextMonday, null),
+            ),
+        )
+
+        val expected = if (endOfWeek.isAfter(today)) listOf(2) else emptyList()
+        assertEquals(expected, state.week.map { it.line })
+    }
+
+    @Test
     fun `没有已完成任务时为空`() {
         assertTrue(UiState().completed.isEmpty())
     }
