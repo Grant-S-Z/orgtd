@@ -624,3 +624,17 @@ material3 1.5 提供 `ExperimentalMaterial3ExpressiveApi`（新的动效方案�
 - 重复任务完成后仍是 TODO、只推进日期，不触发移动；取消完成（DONE → TODO）也不移动。
 - 只在 App 写文件时整理，Emacs 里完成的任务不会自动移动。
 - 取舍：每次完成会改动文件里的行顺序，Emacs 里看到的 diff 会比只改关键字大；换来的是分类内待办/已完成分区整齐。
+
+## 42. 完成动画与滑动手感（2026-12-08）
+
+问题有两个根因：
+
+1. **点击完成突兀**：数据更新后条目直接从列表消失，LazyColumn 没有 item 动画；Apple 风格的 TaskList 把整组行塞进一个 `IosGroup` item，即使加 item 动画也不会作用于单行。
+2. **滑动卡顿**：原来用 `SwipeToDismissBox`，滑到位后 `LaunchedEffect` 先把行 `snapTo(Settled)` 弹回，同时 `onToggle` 触发数据刷新把行删掉——回弹动画和删除动画互相打架，观感是"卡一下再消失"。
+
+改法：
+
+- `SwipeableTaskRow` 改为自绘手势：`Animatable` 跟手位移，松手按 28% 宽度阈值决定完成/回弹；完成方向随位移显示删除线；动作背景（完成绿/推迟橙）随进度渐显；触发时触发触觉反馈；完成/推迟先把行滑出再提交写操作；写失败或条目仍在时 600ms 后归位。
+- 点击勾选不再立刻消失：先显示删除线 + 淡出 120ms，再提交写操作；失败侧 700ms 后恢复。
+- 所有任务列表（今天/本周/全部分组、清单详情、已完成、搜索）都加 `Modifier.animateItem()`；Apple 风格的 TaskList 从「一个 IosGroup item」改成「逐行 Surface 卡片（首尾圆角、行间分隔线）」，这样每一行都能独立做移除/移位动画。
+- 通知/桌面组件的完成不涉及界面动画，继续复用 `TaskMutations`。

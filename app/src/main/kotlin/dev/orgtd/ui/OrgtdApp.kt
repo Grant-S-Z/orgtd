@@ -3,14 +3,22 @@ package dev.orgtd.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
@@ -18,6 +26,7 @@ import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -30,6 +39,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
@@ -59,9 +69,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -97,6 +104,7 @@ import dev.orgtd.matches
 import dev.orgtd.UiState
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val NO_DETAIL = Int.MIN_VALUE
@@ -605,7 +613,7 @@ private fun ListTasks(
                     tasks.filter { it.projectLine == group.line }.sortedWith(TASK_ORDER),
                     key = { it.line },
                 ) { task ->
-                    SwipeableTaskRow(task, LocalDate.now(), onToggle, onOpen, onPostpone)
+                    SwipeableTaskRow(task, LocalDate.now(), onToggle, onOpen, onPostpone, Modifier.animateItem())
                 }
             }
         }
@@ -628,7 +636,7 @@ private fun ListTasks(
                         tasks.filter { it.projectLine == group.line }.sortedWith(TASK_ORDER),
                         key = { it.line },
                     ) { task ->
-                        SwipeableTaskRow(task, LocalDate.now(), onToggle, onOpen, onPostpone)
+                        SwipeableTaskRow(task, LocalDate.now(), onToggle, onOpen, onPostpone, Modifier.animateItem())
                     }
                 }
             }
@@ -936,7 +944,7 @@ private fun GroupedTaskList(
             }
             if (!isCollapsed) {
                 items(groupTasks.sortedWith(TASK_ORDER), key = { it.line }) { task ->
-                    SwipeableTaskRow(task, today, onToggle, onOpen, onPostpone)
+                    SwipeableTaskRow(task, today, onToggle, onOpen, onPostpone, Modifier.animateItem())
                 }
             }
         }
@@ -994,11 +1002,25 @@ private fun TaskList(
 
     if (LocalAppleStyle.current) {
         LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
-            item {
-                IosGroup {
-                    tasks.forEachIndexed { index, task ->
+            itemsIndexed(tasks, key = { _, task -> task.line }) { index, task ->
+                val first = index == 0
+                val last = index == tasks.lastIndex
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .animateItem(),
+                    shape = RoundedCornerShape(
+                        topStart = if (first) 12.dp else 0.dp,
+                        topEnd = if (first) 12.dp else 0.dp,
+                        bottomStart = if (last) 12.dp else 0.dp,
+                        bottomEnd = if (last) 12.dp else 0.dp,
+                    ),
+                    color = MaterialTheme.colorScheme.surface,
+                ) {
+                    Column {
                         SwipeableTaskRow(task, today, onToggle, onOpen, onPostpone)
-                        if (index != tasks.lastIndex) IosDivider()
+                        if (!last) IosDivider()
                     }
                 }
             }
@@ -1008,12 +1030,11 @@ private fun TaskList(
 
     LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
         items(tasks, key = { it.line }) { task ->
-            SwipeableTaskRow(task, today, onToggle, onOpen, onPostpone)
+            SwipeableTaskRow(task, today, onToggle, onOpen, onPostpone, Modifier.animateItem())
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SwipeableTaskRow(
     task: TaskUi,
@@ -1021,49 +1042,112 @@ private fun SwipeableTaskRow(
     onToggle: (Int) -> Unit,
     onOpen: (Int) -> Unit,
     onPostpone: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val strings = LocalStrings.current
-    val dismissState = rememberSwipeToDismissBoxState()
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val offsetX = remember(task.line) { Animatable(0f) }
+    var busy by remember(task.line) { mutableStateOf(false) }
+    var tappingDone by remember(task.line) { mutableStateOf(false) }
+    val rowAlpha by animateFloatAsState(if (tappingDone) 0.45f else 1f, tween(120), label = "taskAlpha")
 
-    // 滑动到位后执行动作，再把行弹回原位（确认逻辑不再用已废弃的 confirmValueChange）
-    LaunchedEffect(dismissState.currentValue) {
-        when (dismissState.currentValue) {
-            SwipeToDismissBoxValue.EndToStart -> {
-                onToggle(task.line)
-                dismissState.snapTo(SwipeToDismissBoxValue.Settled)
-            }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val width = constraints.maxWidth.toFloat()
+        val threshold = width * 0.28f
+        val completeProgress = (-offsetX.value / width).coerceIn(0f, 1f)
+        val postponeProgress = (offsetX.value / width).coerceIn(0f, 1f)
 
-            SwipeToDismissBoxValue.StartToEnd -> {
-                if (!task.done) onPostpone(task.line)
-                dismissState.snapTo(SwipeToDismissBoxValue.Settled)
-            }
-
-            SwipeToDismissBoxValue.Settled -> Unit
+        if (offsetX.value < -4f) {
+            SwipeActionBackground(SwipeAction.Complete, strings, completeProgress)
+        } else if (offsetX.value > 4f && !task.done) {
+            SwipeActionBackground(SwipeAction.Postpone, strings, postponeProgress)
         }
-    }
 
-    SwipeToDismissBox(
-        state = dismissState,
-        enableDismissFromStartToEnd = !task.done,
-        enableDismissFromEndToStart = true,
-        backgroundContent = { SwipeActionBackground(dismissState.dismissDirection, strings) },
-    ) {
-        // 左滑完成的方向上，随滑动进度逐渐"划掉"文字，给一个明确的完成反馈
-        val strike = task.done ||
-            (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart && dismissState.progress > 0.15f)
-        TaskRow(task, today, onToggle, onOpen, strike = strike)
+        fun finish(direction: SwipeAction) {
+            busy = true
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            scope.launch {
+                offsetX.animateTo(
+                    if (direction == SwipeAction.Complete) -width else width,
+                    tween(160),
+                )
+                if (direction == SwipeAction.Complete) onToggle(task.line) else onPostpone(task.line)
+                // 写文件失败、条目还留着时回到原位（成功时这一行已从列表移除）
+                delay(600)
+                offsetX.snapTo(0f)
+                busy = false
+            }
+        }
+
+        fun springBack() {
+            scope.launch { offsetX.animateTo(0f, spring(dampingRatio = 0.75f, stiffness = 500f)) }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .graphicsLayer { alpha = rowAlpha }
+                .pointerInput(task.line, width) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            when {
+                                offsetX.value < -threshold -> finish(SwipeAction.Complete)
+                                offsetX.value > threshold && !task.done -> finish(SwipeAction.Postpone)
+                                else -> springBack()
+                            }
+                        },
+                        onDragCancel = { springBack() },
+                        onHorizontalDrag = { change, dragAmount ->
+                            if (busy) return@detectHorizontalDragGestures
+                            change.consume()
+                            val next = (offsetX.value + dragAmount).coerceIn(-width, width)
+                            scope.launch { offsetX.snapTo(next) }
+                        },
+                    )
+                },
+        ) {
+            TaskRow(
+                task = task,
+                today = today,
+                onToggle = {
+                    if (task.done) {
+                        onToggle(task.line)
+                    } else if (!busy && !tappingDone) {
+                        // 点击勾选：先短暂显示删除线，再提交，避免瞬间消失
+                        busy = true
+                        tappingDone = true
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        scope.launch {
+                            delay(120)
+                            onToggle(task.line)
+                            // 写入失败、条目还在时恢复可点击状态
+                            delay(700)
+                            tappingDone = false
+                            busy = false
+                        }
+                    }
+                },
+                onOpen = onOpen,
+                strike = task.done || tappingDone || offsetX.value < -threshold * 0.3f,
+            )
+        }
     }
 }
 
-@Composable
-private fun SwipeActionBackground(direction: SwipeToDismissBoxValue, strings: AppStrings) {
-    if (direction == SwipeToDismissBoxValue.Settled) return
+private enum class SwipeAction { Complete, Postpone }
 
-    val complete = direction == SwipeToDismissBoxValue.EndToStart
+@Composable
+private fun SwipeActionBackground(action: SwipeAction, strings: AppStrings, progress: Float) {
+    val complete = action == SwipeAction.Complete
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (complete) Color(0xFF34C759) else Color(0xFFFF9F0A))
+            .background(
+                (if (complete) Color(0xFF34C759) else Color(0xFFFF9F0A))
+                    .copy(alpha = 0.35f + 0.65f * progress.coerceIn(0f, 1f)),
+            )
             .padding(horizontal = 20.dp),
         horizontalArrangement = if (complete) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically,
