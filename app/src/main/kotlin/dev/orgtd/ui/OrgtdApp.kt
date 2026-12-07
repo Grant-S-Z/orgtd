@@ -105,14 +105,12 @@ private const val UNSCOPED = Int.MIN_VALUE
 
 private enum class Tab(val icon: ImageVector) {
     Today(Icons.Filled.DateRange),
-    Inbox(Icons.Filled.Email),
     Lists(Icons.AutoMirrored.Filled.List),
     Search(Icons.Filled.Search),
 }
 
 private fun Tab.label(strings: AppStrings): String = when (this) {
     Tab.Today -> strings.today
-    Tab.Inbox -> strings.inbox
     Tab.Lists -> strings.lists
     Tab.Search -> strings.search
 }
@@ -196,6 +194,7 @@ fun OrgtdApp(
 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    if (tabIndex !in Tab.entries.indices) tabIndex = 0
     val tab = Tab.entries[tabIndex]
 
     fun confirmDelete(line: Int) {
@@ -322,13 +321,6 @@ fun OrgtdApp(
                     onOpen = { editingLine = it },
                     onPostpone = { onPostponeTask(it, 1) },
                     onArchiveAllCompleted = onArchiveAllCompleted,
-                )
-
-                tab == Tab.Inbox -> InboxTab(
-                    state = state,
-                    onToggle = onToggle,
-                    onOpen = { editingLine = it },
-                    onPostpone = { onPostponeTask(it, 1) },
                 )
 
                 tab == Tab.Lists -> ListsTab(
@@ -705,17 +697,6 @@ private fun ProjectHeader(
             )
         }
     }
-}
-
-@Composable
-private fun InboxTab(
-    state: UiState,
-    onToggle: (Int) -> Unit,
-    onOpen: (Int) -> Unit,
-    onPostpone: (Int) -> Unit,
-) {
-    val strings = LocalStrings.current
-    TaskList(state.ungrouped.filter { !it.done }, LocalDate.now(), onToggle, onOpen, onPostpone, strings.inboxEmpty)
 }
 
 private class ListRowModel(

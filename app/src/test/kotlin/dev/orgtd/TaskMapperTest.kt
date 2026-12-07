@@ -40,6 +40,17 @@ class TaskMapperTest {
     }
 
     @Test
+    fun `CANCELED 任务不显示也不当成项目`() {
+        val doc = OrgDocument.parse(
+            "* Work\n** IRF\n*** CANCELED 放弃\nSCHEDULED: <2026-12-08 Tue>\n*** TODO 保留\n",
+        )
+        val tasks = TaskMapper.toTasks(doc)
+        assertEquals(listOf("保留"), tasks.map { it.title })
+        assertEquals(listOf("IRF"), TaskMapper.toGroups(doc, tasks).map { it.name })
+        assertEquals(1, TaskMapper.toGroups(doc, tasks).single().open)
+    }
+
+    @Test
     fun `warning 让提醒提前五分钟`() {
         val doc = OrgDocument.parse(
             "* TODO 开会\nSCHEDULED: <2026-11-27 Fri 10:00 -5m>\n",

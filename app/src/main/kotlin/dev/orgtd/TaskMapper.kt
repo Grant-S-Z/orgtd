@@ -22,7 +22,8 @@ object TaskMapper {
             it.properties.containsKey("ARCHIVE_TIME") || it.properties.containsKey("ARCHIVED_AT")
         }
 
-        return doc.entries.filter { it.isTask }.map { headline ->
+        // CANCELED 只是让 org 文件保留历史，App 里不显示
+        return doc.entries.filter { it.isTask && it.keyword != "CANCELED" }.map { headline ->
             val list = nearestAncestor(lists, headline.lineIndex)
             val project = nearestAncestor(projects, headline.lineIndex)
             val completed = isCompleted(project) || isCompleted(list)

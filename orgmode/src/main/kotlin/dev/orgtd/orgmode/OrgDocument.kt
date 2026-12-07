@@ -717,7 +717,7 @@ private fun ensureNewlineBefore(out: MutableList<String>, index: Int) {
 }
 
 private fun keywordSet(lines: List<String>): Set<String> {
-    val keywords = linkedSetOf("TODO", "DONE")
+    val keywords = linkedSetOf("TODO", "DONE", "CANCELED")
     for (raw in lines) {
         val match = FILE_KEYWORDS_RE.find(lineText(raw).trim()) ?: continue
         match.groupValues[1]

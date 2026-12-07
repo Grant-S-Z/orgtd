@@ -175,6 +175,13 @@ class OrgDocumentTest {
     // ------------------------------------------------------------ 计划行解析
 
     @Test
+    fun `CANCELED 被识别为关键字`() {
+        val doc = OrgDocument.parse("* Work\n** CANCELED 放弃的任务\n")
+        assertEquals("CANCELED", doc.entries[1].keyword)
+        assertEquals("放弃的任务", doc.entries[1].title)
+    }
+
+    @Test
     fun `属性抽屉里的 LAST_REPEAT 不影响计划行`() {
         val doc = OrgDocument.parse(
             "* Daily\n** TODO Sleep\n  :PROPERTIES:\n  :ID: x\n  :LAST_REPEAT: [2026-12-07 Mon 21:36]\n  :END:\nSCHEDULED: <2026-12-08 Tue 00:00 +1d>\n",
