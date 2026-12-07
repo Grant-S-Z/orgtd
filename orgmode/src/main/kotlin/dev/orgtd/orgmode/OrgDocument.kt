@@ -135,6 +135,31 @@ class OrgDocument private constructor(val lines: List<String>) {
     }
 
     /**
+     * 把条目移动到同一父标题下「最后一个 TODO」之后，用于完成后把 DONE 沉到分类底部。
+     *
+     * 没有 TODO 兄弟时移到父标题末尾；已经在最后一个 TODO 之后则不动。
+     */
+    fun moveAfterLastTodoSibling(target: Headline): OrgDocument {
+        val parent = nearestAncestor(entries, target) ?: return this
+        val siblings = entries.filter {
+            it.level == target.level &&
+                it.lineIndex > parent.lineIndex &&
+                it.lineIndex < parent.endExclusive &&
+                it.lineIndex != target.lineIndex
+        }
+        val lastTodo = siblings.filter { it.keyword == "TODO" }.maxByOrNull { it.lineIndex }
+        val boundary = lastTodo?.endExclusive ?: parent.endExclusive
+        if (boundary <= target.lineIndex) return this
+
+        val block = lines.subList(target.lineIndex, target.endExclusive).toMutableList()
+        val rest = lines.toMutableList()
+        rest.subList(target.lineIndex, target.endExclusive).clear()
+        val insertAt = (boundary - block.size).coerceIn(0, rest.size)
+        rest.addAll(insertAt, block)
+        return OrgDocument(rest)
+    }
+
+    /**
      * 同文件归档，格式与 Emacs `org-archive-subtree`（`#+ARCHIVE: %s::* Archived`）一致：
      *
      * - 在文件头确保 `#+ARCHIVE: %s::* Archived` 指令；

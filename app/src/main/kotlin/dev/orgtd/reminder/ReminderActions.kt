@@ -18,10 +18,7 @@ object ReminderActions {
     fun complete(context: Context, title: String): Boolean = update(context) { doc ->
         val entry = doc.entries.firstOrNull { it.isTask && !it.isDone && it.title == title }
             ?: return@update null
-        val withId = doc.ensureId(entry)
-        val target = withId.entryAt(entry.lineIndex) ?: return@update null
-        withId.advanceRepeat(target, LocalDate.now())
-            ?: withId.toggleDone(target, LocalDateTime.now())
+        dev.orgtd.TaskMutations.toggle(doc, entry.lineIndex, LocalDateTime.now())
     }
 
     fun postpone(context: Context, title: String): Boolean = update(context) { doc ->

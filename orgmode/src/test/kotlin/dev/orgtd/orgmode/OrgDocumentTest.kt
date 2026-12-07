@@ -175,6 +175,33 @@ class OrgDocumentTest {
     // ------------------------------------------------------------ 计划行解析
 
     @Test
+    fun `完成后移动到最后一个 TODO 之后`() {
+        val doc = OrgDocument.parse("* Work\n** DONE 旧\n** TODO A\n** TODO B\n** DONE 中间\n")
+        val entry = doc.entries.first { it.title == "旧" }
+
+        val moved = doc.moveAfterLastTodoSibling(entry).serialize()
+        val expected = "* Work\n** TODO A\n** TODO B\n** DONE 旧\n** DONE 中间\n"
+        assertEquals(expected, moved)
+    }
+
+    @Test
+    fun `没有 TODO 兄弟时移动到分类末尾`() {
+        val doc = OrgDocument.parse("* Work\n** DONE X\n** DONE Y\n")
+        val entry = doc.entries.first { it.title == "X" }
+
+        val moved = doc.moveAfterLastTodoSibling(entry).serialize()
+        assertEquals("* Work\n** DONE Y\n** DONE X\n", moved)
+    }
+
+    @Test
+    fun `已经在最后 TODO 之后则不动`() {
+        val doc = OrgDocument.parse("* Work\n** TODO A\n** DONE B\n** DONE C\n")
+        val entry = doc.entries.first { it.title == "B" }
+
+        assertEquals(doc.serialize(), doc.moveAfterLastTodoSibling(entry).serialize())
+    }
+
+    @Test
     fun `CANCELED 被识别为关键字`() {
         val doc = OrgDocument.parse("* Work\n** CANCELED 放弃的任务\n")
         assertEquals("CANCELED", doc.entries[1].keyword)

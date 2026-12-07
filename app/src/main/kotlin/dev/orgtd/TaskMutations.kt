@@ -25,7 +25,9 @@ object TaskMutations {
         return if (target.isDone) {
             toggled.reopenAncestorsWithOpenChild(id, now)
         } else {
-            toggled.completeDoneAncestors(id, now)
+            // 完成后把这条 DONE 沉到同一分类下最后一个 TODO 之后，保持文件整齐
+            val completed = toggled.completeDoneAncestors(id, now)
+            completed.entryById(id)?.let { completed.moveAfterLastTodoSibling(it) } ?: completed
         }
     }
 

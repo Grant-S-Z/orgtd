@@ -616,3 +616,11 @@ material3 1.5 提供 `ExperimentalMaterial3ExpressiveApi`（新的动效方案�
   - 兼容：旧的保存状态里 tabIndex=3（原 Inbox）会导致越界，Compose 里按 `Tab.entries.indices` 做了重置保护。
 - **CANCELED**：默认关键字集合加入 `CANCELED`（`TODO`/`DONE`/`CANCELED`），这样 CANCELED 标题被解析为关键字而不是普通标题（否则会被误当成项目分组）。`TaskMapper` 过滤掉 CANCELED 任务：不显示、不计入清单待办/完成数、不参与项目分组。文件里的 CANCELED 标题和正文保持不变。
   - 已知取舍：CANCELED 的子树如果还挂着 TODO 子任务，子任务仍会作为普通任务出现（org 本身也不会自动取消子树）。
+
+## 41. 完成后自动沉底（2026-12-08）
+
+- `OrgDocument.moveAfterLastTodoSibling(target)`：找到目标条目的最近父标题，在同级兄弟里找最后一个 `TODO`，把目标（含子树）移动到这个兄弟的子树结束之后；若没有 TODO 兄弟，则移动到父标题末尾。
+- `TaskMutations.toggle` 在 TODO → DONE 后调用它；通知上的「完成」和桌面组件都复用 `TaskMutations`，行为一致。
+- 重复任务完成后仍是 TODO、只推进日期，不触发移动；取消完成（DONE → TODO）也不移动。
+- 只在 App 写文件时整理，Emacs 里完成的任务不会自动移动。
+- 取舍：每次完成会改动文件里的行顺序，Emacs 里看到的 diff 会比只改关键字大；换来的是分类内待办/已完成分区整齐。
