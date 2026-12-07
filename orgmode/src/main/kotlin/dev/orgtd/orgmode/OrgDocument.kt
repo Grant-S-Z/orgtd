@@ -659,6 +659,7 @@ private fun addArchiveProperties(
 }
 
 private val TAGS_RE = Regex("""(?:^|[ \t]+)(:(?:[^\s:]+:)+)$""")
+private val LOG_ENTRY_RE = Regex("""^\s*-\s+(State|Note|Comment)\b""", RegexOption.IGNORE_CASE)
 private val PLANNING_TOKEN_RE = Regex("""(SCHEDULED|DEADLINE|CLOSED):\s*(<[^>]*>|\[[^\]]*\])""")
 private val PLANNING_LINE_RE = Regex("""^\s*(SCHEDULED|DEADLINE|CLOSED):""")
 private val DRAWER_RE = Regex("""^:[A-Za-z0-9_\-]+:$""")
@@ -819,6 +820,13 @@ private fun parseBody(lines: List<String>, headline: Headline): Headline {
             var j = i + 1
             while (j < headline.endExclusive && !lineText(lines[j]).trim().equals(":END:", ignoreCase = true)) j++
             i = if (j < headline.endExclusive) j + 1 else headline.endExclusive
+            continue
+        }
+
+        // Emacs 的 log 记录（`- State "DONE" from "TODO" [...]`、`- Note taken on ...`）
+        // 可能出现在标题和计划行之间；它们不是正文，跳过继续找计划行
+        if (LOG_ENTRY_RE.containsMatchIn(text)) {
+            i++
             continue
         }
 

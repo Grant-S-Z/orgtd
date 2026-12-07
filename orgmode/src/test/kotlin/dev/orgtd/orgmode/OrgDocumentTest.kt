@@ -172,6 +172,38 @@ class OrgDocumentTest {
         assertEquals(LocalTime.of(9, 30), updated.entries.last().scheduled?.time)
     }
 
+    // ------------------------------------------------------------ 计划行解析
+
+    @Test
+    fun `属性抽屉里的 LAST_REPEAT 不影响计划行`() {
+        val doc = OrgDocument.parse(
+            "* Daily\n** TODO Sleep\n  :PROPERTIES:\n  :ID: x\n  :LAST_REPEAT: [2026-12-07 Mon 21:36]\n  :END:\nSCHEDULED: <2026-12-08 Tue 00:00 +1d>\n",
+        )
+        val task = doc.entries.first { it.title == "Sleep" }
+        assertEquals(LocalDate.of(2026, 12, 8), task.scheduled?.date)
+        assertEquals(LocalTime.of(0, 0), task.scheduled?.time)
+        assertEquals("+1d", task.scheduled?.repeater)
+    }
+
+    @Test
+    fun `标题和计划行之间的 State 记录不影响解析`() {
+        val doc = OrgDocument.parse(
+            "* Daily\n** TODO Sleep\n- State \"DONE\"       from \"TODO\"       [2026-12-07 Mon 21:36]\nSCHEDULED: <2026-12-08 Tue 00:00 +1d>\n",
+        )
+        val task = doc.entries.first { it.title == "Sleep" }
+        assertEquals(LocalDate.of(2026, 12, 8), task.scheduled?.date)
+        assertEquals("+1d", task.scheduled?.repeater)
+    }
+
+    @Test
+    fun `LOGBOOK 在计划行之前也不影响解析`() {
+        val doc = OrgDocument.parse(
+            "* Daily\n** TODO Sleep\n:LOGBOOK:\n- State \"DONE\" from \"TODO\" [2026-12-07 Mon 21:36]\n:END:\nSCHEDULED: <2026-12-08 Tue 00:00 +1d>\n",
+        )
+        val task = doc.entries.first { it.title == "Sleep" }
+        assertEquals(LocalDate.of(2026, 12, 8), task.scheduled?.date)
+    }
+
     @Test
     fun `删除条目只影响该条目`() {
         val target = document.entryAt(lineOf("* TODO Exercise"))!!

@@ -600,3 +600,12 @@ material3 1.5 提供 `ExperimentalMaterial3ExpressiveApi`（新的动效方案�
 - **折叠**：分组标题点击折叠（`rememberSaveable` 记录折叠集合），清单详情的项目标题同样可折叠。
 - **划线反馈**：左滑时 `SwipeToDismissBoxState.progress` 驱动标题删除线。
 - **设置入口**：新增「后台运行设置」，跳 `ACTION_APPLICATION_DETAILS_SETTINGS`。
+
+## 39. 计划行解析容忍 org 日志（2026-12-08）
+
+`parseBody` 原来在遇到第一个「非计划行」时就停止，导致标题与 `SCHEDULED:` 之间如果出现 Emacs 的日志行（`- State "DONE" from "TODO" [...]`、`- Note taken on`）就找不到排期。现在 preamble 扫描会跳过：
+
+- `:PROPERTIES:` 与其它任意抽屉（`:LOGBOOK:` 等，原有逻辑）；
+- org 日志行 `- State|Note|Comment ...`（新增 `LOG_ENTRY_RE`）。
+
+实测真实 `gtd.org`（`:LAST_REPEAT:` 属性 + 计划行在抽屉之后）解析正确；新增三个单测覆盖 LAST_REPEAT、State 行在计划行之前、LOGBOOK 在计划行之前。
