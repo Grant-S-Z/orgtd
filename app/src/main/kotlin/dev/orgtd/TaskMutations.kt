@@ -11,7 +11,7 @@ import java.time.LocalDateTime
 object TaskMutations {
 
     /** 勾选/取消勾选，保留重复任务与父子级联逻辑。 */
-    fun toggle(doc: OrgDocument, line: Int, now: LocalDateTime): OrgDocument {
+    fun toggle(doc: OrgDocument, line: Int, now: LocalDateTime, tidy: Boolean = true): OrgDocument {
         val entry = doc.entryAt(line) ?: return doc
         val withId = doc.ensureId(entry)
         val target = withId.entryAt(line) ?: return doc
@@ -25,9 +25,13 @@ object TaskMutations {
         return if (target.isDone) {
             toggled.reopenAncestorsWithOpenChild(id, now)
         } else {
-            // 完成后把这条 DONE 沉到同一分类下最后一个 TODO 之后，保持文件整齐
             val completed = toggled.completeDoneAncestors(id, now)
-            completed.entryById(id)?.let { completed.moveAfterLastTodoSibling(it) } ?: completed
+            if (!tidy) {
+                completed
+            } else {
+                // 完成后把这条 DONE 沉到同一分类下最后一个 TODO 之后，保持文件整齐
+                completed.entryById(id)?.let { completed.moveAfterLastTodoSibling(it) } ?: completed
+            }
         }
     }
 

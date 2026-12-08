@@ -150,6 +150,7 @@ class MainActivity : ComponentActivity() {
                     onSetLanguage = viewModel::setLanguage,
                     onSetUiStyle = viewModel::setUiStyle,
                     onSetRemindDateOnly = viewModel::setRemindDateOnly,
+                    onSetTidyOnDone = viewModel::setTidyOnDone,
                     onSetFileName = viewModel::setFileName,
                     onDismissError = viewModel::clearError,
                     onGestureHintShown = viewModel::markGestureHintShown,

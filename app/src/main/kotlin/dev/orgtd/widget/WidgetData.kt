@@ -73,7 +73,12 @@ object WidgetData {
             val entry = doc.entryAt(line) ?: return@runCatching false
             if (entry.title != title) return@runCatching false
 
-            val next = TaskMutations.toggle(doc, line, LocalDateTime.now())
+            val next = TaskMutations.toggle(
+                doc,
+                line,
+                LocalDateTime.now(),
+                tidy = OrgPrefs(context).tidyOnDone,
+            )
             val text = next.serialize()
             if (text != snapshot.text) source.write(text, snapshot, snapshot.text)
             ReminderScheduler.sync(context, TaskMapper.toTasks(next))

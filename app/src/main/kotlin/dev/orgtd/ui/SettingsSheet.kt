@@ -72,6 +72,7 @@ fun SettingsSheet(
     onSetLanguage: (Language) -> Unit,
     onSetUiStyle: (UiStyle) -> Unit,
     onSetRemindDateOnly: (Boolean) -> Unit,
+    onSetTidyOnDone: (Boolean) -> Unit,
     onSetFileName: (String) -> Unit,
     onUseInternal: () -> Unit,
     onExportFile: suspend () -> String?,
@@ -278,6 +279,28 @@ fun SettingsSheet(
                 Switch(
                     checked = settings.remindDateOnly,
                     onCheckedChange = onSetRemindDateOnly,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = strings.tidyOnDoneLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = strings.tidyOnDoneHint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = settings.tidyOnDone,
+                    onCheckedChange = onSetTidyOnDone,
                 )
             }
 

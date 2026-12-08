@@ -50,99 +50,79 @@ import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddTaskDialog(
-    onDismiss: () -> Unit,
-    onConfirm: (String, LocalDate?, LocalTime?) -> Unit,
+private fun DateTimeFields(
+    date: LocalDate?,
+    time: LocalTime?,
+    onDateChange: (LocalDate?) -> Unit,
+    onTimeChange: (LocalTime?) -> Unit,
+    showNone: Boolean = true,
 ) {
     val strings = LocalStrings.current
-    var title by rememberSaveable { mutableStateOf("") }
-    var dateIso by rememberSaveable { mutableStateOf<String?>(null) }
-    var timeIso by rememberSaveable { mutableStateOf<String?>(null) }
+    val today = LocalDate.now()
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
-    val date = dateIso?.let(LocalDate::parse)
-    val time = timeIso?.let(LocalTime::parse)
-    val today = LocalDate.now()
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(strings.newTask) },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text(strings.titleLabel) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text(strings.dateLabel, style = MaterialTheme.typography.labelLarge)
+        if (date != null && date != today && date != today.plusDays(1) && date != today.plusDays(2)) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = strings.formatDate(date, today),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .horizontalScroll(rememberScrollState())
+            .padding(top = 4.dp),
+    ) {
+        if (showNone) {
+            FilterChip(
+                selected = date == null,
+                onClick = { onDateChange(null) },
+                label = { Text(strings.noDate) },
+            )
+        }
+        FilterChip(
+            selected = date == today,
+            onClick = { onDateChange(today) },
+            label = { Text(strings.dateToday) },
+        )
+        FilterChip(
+            selected = date == today.plusDays(1),
+            onClick = { onDateChange(today.plusDays(1)) },
+            label = { Text(strings.dateTomorrow) },
+        )
+        FilterChip(
+            selected = date == today.plusDays(2),
+            onClick = { onDateChange(today.plusDays(2)) },
+            label = { Text(strings.dayAfter) },
+        )
+        TextButton(onClick = { showDatePicker = true }) { Text(strings.chooseDate) }
+    }
 
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text(strings.dateLabel, style = MaterialTheme.typography.labelLarge)
-                    if (date != null && date != today && date != today.plusDays(1)) {
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = strings.formatDate(date, today),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .padding(top = 4.dp),
-                ) {
-                    FilterChip(
-                        selected = date == null,
-                        onClick = { dateIso = null },
-                        label = { Text(strings.noDate) },
-                    )
-                    FilterChip(
-                        selected = date == today,
-                        onClick = { dateIso = today.toString() },
-                        label = { Text(strings.dateToday) },
-                    )
-                    FilterChip(
-                        selected = date == today.plusDays(1),
-                        onClick = { dateIso = today.plusDays(1).toString() },
-                        label = { Text(strings.dateTomorrow) },
-                    )
-                    TextButton(onClick = { showDatePicker = true }) { Text(strings.chooseDate) }
-                }
-
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text(strings.timeLabel, style = MaterialTheme.typography.labelLarge)
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        text = time?.format(DateTimeFormatter.ofPattern("HH:mm")) ?: strings.timeNotSet,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (time == null) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                    )
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { showTimePicker = true }) { Text(strings.setTime) }
-                    if (time != null) {
-                        TextButton(onClick = { timeIso = null }) { Text(strings.clearTime) }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = title.isNotBlank(),
-                onClick = { onConfirm(title.trim(), date, time) },
-            ) { Text(strings.add) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(strings.cancel) }
-        },
-    )
+    Spacer(Modifier.height(8.dp))
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text(strings.timeLabel, style = MaterialTheme.typography.labelLarge)
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = time?.format(DateTimeFormatter.ofPattern("HH:mm")) ?: strings.timeNotSet,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (time == null) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+        )
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = { showTimePicker = true }) { Text(strings.setTime) }
+        if (time != null) {
+            TextButton(onClick = { onTimeChange(null) }) { Text(strings.clearTime) }
+        }
+    }
 
     if (showDatePicker) {
         val state = rememberDatePickerState(
@@ -154,10 +134,9 @@ fun AddTaskDialog(
                 TextButton(
                     onClick = {
                         state.selectedDateMillis?.let { millis ->
-                            dateIso = Instant.ofEpochMilli(millis)
-                                .atZone(ZoneOffset.UTC)
-                                .toLocalDate()
-                                .toString()
+                            onDateChange(
+                                Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate(),
+                            )
                         }
                         showDatePicker = false
                     },
@@ -182,7 +161,7 @@ fun AddTaskDialog(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        timeIso = String.format("%02d:%02d", pickerState.hour, pickerState.minute)
+                        onTimeChange(LocalTime.of(pickerState.hour, pickerState.minute))
                         showTimePicker = false
                     },
                 ) { Text(strings.confirm) }
@@ -193,6 +172,51 @@ fun AddTaskDialog(
             text = { TimePicker(state = pickerState) },
         )
     }
+}
+
+@Composable
+fun AddTaskDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (String, LocalDate?, LocalTime?) -> Unit,
+) {
+    val strings = LocalStrings.current
+    var title by rememberSaveable { mutableStateOf("") }
+    var dateIso by rememberSaveable { mutableStateOf<String?>(null) }
+    var timeIso by rememberSaveable { mutableStateOf<String?>(null) }
+    val date = dateIso?.let(LocalDate::parse)
+    val time = timeIso?.let(LocalTime::parse)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(strings.newTask) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text(strings.titleLabel) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                DateTimeFields(
+                    date = date,
+                    time = time,
+                    onDateChange = { dateIso = it?.toString() },
+                    onTimeChange = { timeIso = it?.toString() },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = title.isNotBlank(),
+                onClick = { onConfirm(title.trim(), date, time) },
+            ) { Text(strings.add) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(strings.cancel) }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -219,7 +243,6 @@ fun TaskSheet(
     var date by rememberSaveable(task.line) { mutableStateOf(task.date?.toString()) }
     var priority by rememberSaveable(task.line) { mutableStateOf(task.priority?.toString() ?: "") }
     var time by rememberSaveable(task.line) { mutableStateOf(task.time?.toString()) }
-    var showTimePicker by rememberSaveable { mutableStateOf(false) }
     var showPostponeDatePicker by rememberSaveable { mutableStateOf(false) }
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -274,41 +297,12 @@ fun TaskSheet(
             }
 
             Spacer(Modifier.height(20.dp))
-            Text(strings.dateLabel, style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                listOf(
-                    strings.priorityNone to null,
-                    strings.dateToday to LocalDate.now().toString(),
-                    strings.dateTomorrow to LocalDate.now().plusDays(1).toString(),
-                    strings.dayAfter to LocalDate.now().plusDays(2).toString(),
-                ).forEach { (label, value) ->
-                    FilterChip(
-                        selected = date == value,
-                        onClick = { date = value },
-                        label = { Text(label) },
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text(strings.timeLabel, style = MaterialTheme.typography.labelLarge)
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = time ?: strings.timeNotSet,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (time == null) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                )
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { showTimePicker = true }) { Text(strings.setTime) }
-                if (time != null) {
-                    TextButton(onClick = { time = null }) { Text(strings.clearTime) }
-                }
-            }
+            DateTimeFields(
+                date = date?.let { LocalDate.parse(it) },
+                time = time?.let { LocalTime.parse(it) },
+                onDateChange = { date = it?.toString() },
+                onTimeChange = { time = it?.toString() },
+            )
 
             if (time != null) {
                 FilterChip(
@@ -474,36 +468,4 @@ fun TaskSheet(
         )
     }
 
-    if (showTimePicker) {
-        val initial = time?.let { LocalTime.parse(it) }
-        val pickerState = rememberTimePickerState(
-            initialHour = initial?.hour ?: 9,
-            initialMinute = initial?.minute ?: 0,
-            is24Hour = true,
-        )
-        AlertDialog(
-            onDismissRequest = { showTimePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    time = String.format(
-                        java.util.Locale.US,
-                        "%02d:%02d",
-                        pickerState.hour,
-                        pickerState.minute,
-                    )
-                    showTimePicker = false
-                }) { Text(strings.confirm) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) { Text(strings.cancel) }
-            },
-            text = { TimePicker(state = pickerState) },
-        )
-    }
-}
-
-private fun dateFor(choice: Int): LocalDate? = when (choice) {
-    0 -> LocalDate.now()
-    1 -> LocalDate.now().plusDays(1)
-    else -> null
 }

@@ -95,6 +95,7 @@ data class SettingsUi(
     val remindDateOnly: Boolean = false,
     val fileNameValue: String = "gtd.org",
     val gestureHintShown: Boolean = false,
+    val tidyOnDone: Boolean = true,
 )
 
 data class UiState(
@@ -176,6 +177,7 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
         remindDateOnly = prefs.remindDateOnly,
         fileNameValue = prefs.fileName,
         gestureHintShown = prefs.gestureHintShown,
+        tidyOnDone = prefs.tidyOnDone,
     )
 
     private fun publishSettings() {
@@ -253,6 +255,11 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setDarkMode(mode: DarkMode) {
         prefs.darkMode = mode
+        publishSettings()
+    }
+
+    fun setTidyOnDone(enabled: Boolean) {
+        prefs.tidyOnDone = enabled
         publishSettings()
     }
 
@@ -350,7 +357,7 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggle(line: Int) = mutate(line) { doc, at ->
         if (doc.entryAt(at) == null) error(strings.staleTask)
-        TaskMutations.toggle(doc, at, LocalDateTime.now())
+        TaskMutations.toggle(doc, at, LocalDateTime.now(), prefs.tidyOnDone)
     }
 
     fun addTask(title: String, date: LocalDate?, time: LocalTime? = null) {

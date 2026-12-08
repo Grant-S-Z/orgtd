@@ -52,6 +52,10 @@ class OrgPrefs(context: Context) {
             ?: Language.SYSTEM
         set(value) = prefs.edit { putString(KEY_LANGUAGE, value.name) }
 
+    var tidyOnDone: Boolean
+        get() = prefs.getBoolean(KEY_TIDY_ON_DONE, true)
+        set(value) = prefs.edit { putBoolean(KEY_TIDY_ON_DONE, value) }
+
     var gestureHintShown: Boolean
         get() = prefs.getBoolean(KEY_GESTURE_HINT, false)
         set(value) = prefs.edit { putBoolean(KEY_GESTURE_HINT, value) }
@@ -77,5 +81,6 @@ class OrgPrefs(context: Context) {
         private const val KEY_REMIND_DATE_ONLY = "remind_date_only"
         private const val KEY_UI_STYLE = "ui_style"
         private const val KEY_GESTURE_HINT = "gesture_hint_shown"
+        private const val KEY_TIDY_ON_DONE = "tidy_on_done"
     }
 }

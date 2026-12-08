@@ -28,6 +28,21 @@ class TaskMutationsTest {
     }
 
     @Test
+    fun `关闭整理后完成后保持原位`() {
+        val doc = OrgDocument.parse("* Work\n** TODO A\n** TODO B\n** DONE 旧完成\n")
+        val result = TaskMutations.toggle(
+            doc,
+            1,
+            LocalDateTime.of(2026, 12, 8, 10, 0),
+            tidy = false,
+        ).serialize()
+
+        val a = result.indexOf("** DONE A")
+        val b = result.indexOf("** TODO B")
+        assertTrue(a in 0 until b)
+    }
+
+    @Test
     fun `取消勾选不会移动条目`() {
         val doc = OrgDocument.parse("* Work\n** DONE A\n** TODO B\n")
         val result = TaskMutations.toggle(doc, 1, LocalDateTime.of(2026, 12, 8, 10, 0)).serialize()

@@ -656,3 +656,12 @@ material3 1.5 提供 `ExperimentalMaterial3ExpressiveApi`（新的动效方案�
 - 首次加载出任务后弹一次性「手势提示」对话框：左滑完成、右滑推迟、长按清单拖动排序、下拉刷新；`OrgPrefs.gestureHintShown` 持久化，只弹一次。
 - `TaskSheet` 增加 dirty 判断：标题/日期/时刻/优先级任一项与原始任务不同即视为未保存；显示「有未保存的修改」，取消/下滑关闭时先弹「放弃修改 / 继续编辑」确认。
 - 归档、移动清单成功后用 snackbar 反馈（删除已有 undo snackbar）；这些操作的行移除/插入本身由 `animateItem` 提供过渡。
+
+## 45. 最后一批交互与自适应（2026-12-08）
+
+- **整理开关**：`OrgPrefs.tidyOnDone`（默认 true）控制完成后是否调用 `moveAfterLastTodoSibling`；VM、桌面组件、通知动作都读取该设置。设置页加入对应 Switch。
+- **宽屏两栏**：`LocalConfiguration.screenWidthDp >= 600` 时，Lists 页渲染为左 320dp 清单栏 + 右任务栏；点击清单只更新右栏选中项，不再进入全屏详情；旋转回窄屏仍走原来的全屏详情。宽屏下 BackHandler 不拦截。
+- **FAB 滚动感知**：内容根节点挂 `NestedScrollConnection`，向下滚动隐藏 FAB、向上滚动恢复；切 tab / 进出详情时重置为显示。
+- **日期时间选择器复用**：抽成 `DateTimeFields(date, time, onDateChange, onTimeChange)`（无/今天/明天/后天/自选日期 + 时刻选择/清除），AddTaskDialog 与 TaskSheet 共用，删除两处重复实现。
+- **无障碍**：`IosCheckbox` 改用 `toggleable(role = Checkbox)`；任务行通过 `semantics { customActions }` 暴露「完成 / 推迟」自定义动作，TalkBack 可直接触发。
+- **tab 切换**：切换底部 tab 时内容透明度 0.55 → 1 的 150ms 动画。

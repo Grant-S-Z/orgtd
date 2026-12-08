@@ -87,6 +87,11 @@ class AppStrings(private val en: Boolean) {
         "Swipe left to complete a task, swipe right to postpone it by a day; long-press a list to reorder; pull down to refresh.",
     )
     val gotIt = s("知道了", "Got it")
+    val tidyOnDoneLabel = s("完成后整理到分类底部", "Move completed tasks to the bottom")
+    val tidyOnDoneHint = s(
+        "勾选完成后，把该条目移到同一分类下最后一个待办之后，让文件里待办在上、已完成沉底。",
+        "When you complete a task, move it below the last open task in the same list/project so the org file stays tidy.",
+    )
     val unsavedChanges = s("有未保存的修改", "Unsaved changes")
     val discardChangesTitle = s("放弃未保存的修改？", "Discard unsaved changes?")
     val discardChangesBody = s("直接关闭会丢失这次编辑。", "Closing now will lose these edits.")

@@ -3,6 +3,11 @@ package dev.orgtd.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -17,8 +22,15 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
@@ -31,6 +43,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,6 +66,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.AlertDialog
@@ -188,6 +202,7 @@ fun OrgtdApp(
     onSetLanguage: (Language) -> Unit,
     onSetUiStyle: (UiStyle) -> Unit,
     onSetRemindDateOnly: (Boolean) -> Unit,
+    onSetTidyOnDone: (Boolean) -> Unit,
     onSetFileName: (String) -> Unit,
     onDismissError: () -> Unit,
     onGestureHintShown: () -> Unit,
@@ -205,18 +220,36 @@ fun OrgtdApp(
     var addScope by rememberSaveable { mutableIntStateOf(UNSCOPED) }
 
     val inDetail = detailLine != NO_DETAIL
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val contentAlpha = remember { Animatable(1f) }
+    LaunchedEffect(tabIndex) {
+        contentAlpha.snapTo(0.55f)
+        contentAlpha.animateTo(1f, tween(150))
+    }
+
     val detailName = when (detailLine) {
         NO_DETAIL -> null
         UNGROUPED_LIST -> strings.ungrouped
         else -> state.lists.firstOrNull { it.line == detailLine }?.name
     }
 
-    BackHandler(enabled = inDetail) { detailLine = NO_DETAIL }
+    BackHandler(enabled = inDetail && !wide) { detailLine = NO_DETAIL }
 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     if (tabIndex !in Tab.entries.indices) tabIndex = 0
     val tab = Tab.entries[tabIndex]
+    val fabVisible = remember { mutableStateOf(true) }
+    val fabScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y < -6f) fabVisible.value = false
+                if (available.y > 6f) fabVisible.value = true
+                return Offset.Zero
+            }
+        }
+    }
+    LaunchedEffect(tabIndex, inDetail) { fabVisible.value = true }
 
     fun confirmDelete(line: Int) {
         onDeleteTask(line)
@@ -230,7 +263,7 @@ fun OrgtdApp(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            if (inDetail) {
+            if (inDetail && !wide) {
                 TopAppBar(
                     title = { Text(detailName ?: strings.lists) },
                     navigationIcon = {
@@ -277,6 +310,11 @@ fun OrgtdApp(
             }
         },
         floatingActionButton = {
+            AnimatedVisibility(
+                visible = fabVisible.value || inDetail,
+                enter = fadeIn(tween(120)) + scaleIn(initialScale = 0.85f, animationSpec = tween(120)),
+                exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.85f, animationSpec = tween(120)),
+            ) {
             when {
                 inDetail -> if (detailName != null) {
                     OrgtdFab(
@@ -300,12 +338,15 @@ fun OrgtdApp(
                     description = if (tab == Tab.Lists) strings.newList else strings.newTask,
                 )
             }
+            }
         },
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .nestedScroll(fabScrollConnection)
+                .graphicsLayer { alpha = contentAlpha.value },
         ) {
             state.error?.let { message -> ErrorBar(message, onDismissError) }
             if (state.offline) {
@@ -319,6 +360,63 @@ fun OrgtdApp(
                 !state.folderSelected -> FolderPrompt(onPickFolder, onCreateInternalFile)
                 state.loading && state.tasks.isEmpty() -> Loading()
                 state.missingFile -> MissingFile(fileName, onPickFolder, onCreateFileInFolder)
+                wide && tab == Tab.Lists -> {
+                    Row(Modifier.fillMaxSize()) {
+                        Box(
+                            Modifier
+                                .width(320.dp)
+                                .fillMaxHeight(),
+                        ) {
+                            ListsTab(
+                                state = state,
+                                onOpenList = { detailLine = it.line },
+                                onOpenUngrouped = { detailLine = UNGROUPED_LIST },
+                                onRename = { renamingLine = it },
+                                onDelete = { deletingLine = it },
+                                onMove = onMoveList,
+                                onReorder = onReorderList,
+                                onRefresh = onRefresh,
+                            )
+                        }
+                        VerticalDivider()
+                        val selected = when {
+                            detailLine != NO_DETAIL -> detailLine
+                            state.lists.isNotEmpty() -> state.lists.first().line
+                            state.ungrouped.isNotEmpty() -> UNGROUPED_LIST
+                            else -> NO_DETAIL
+                        }
+                        val selectedName = when (selected) {
+                            NO_DETAIL -> null
+                            UNGROUPED_LIST -> strings.ungrouped
+                            else -> state.lists.firstOrNull { it.line == selected }?.name
+                        }
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        ) {
+                            if (selected == NO_DETAIL) {
+                                EmptyHint(strings.noLists, Icons.AutoMirrored.Filled.List)
+                            } else {
+                                ListTasks(
+                                    state = state,
+                                    listLine = selected,
+                                    name = selectedName,
+                                    onToggle = onToggle,
+                                    onOpen = { editingLine = it },
+                                    onPostpone = { onPostponeTask(it, 1) },
+                                    onAddToProject = { projectLine ->
+                                        addScope = projectLine
+                                        showAdd = true
+                                    },
+                                    onCompleteProject = onCompleteProject,
+                                    onReopenProject = onReopenProject,
+                                )
+                            }
+                        }
+                    }
+                }
+
                 inDetail -> ListTasks(
                     state = state,
                     listLine = detailLine,
@@ -411,6 +509,7 @@ fun OrgtdApp(
             onSetLanguage = onSetLanguage,
             onSetUiStyle = onSetUiStyle,
             onSetRemindDateOnly = onSetRemindDateOnly,
+            onSetTidyOnDone = onSetTidyOnDone,
             onSetFileName = onSetFileName,
             onUseInternal = onUseInternal,
             onExportFile = onExportFile,
@@ -1173,6 +1272,18 @@ private fun SwipeableTaskRow(
                 .fillMaxWidth()
                 .offset { IntOffset(offsetX.value.roundToInt(), 0) }
                 .graphicsLayer { alpha = rowAlpha }
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction(strings.swipeComplete) {
+                            onToggle(task.line)
+                            true
+                        },
+                        CustomAccessibilityAction(strings.swipePostpone) {
+                            onPostpone(task.line)
+                            true
+                        },
+                    )
+                }
                 .pointerInput(task.line, width) {
                     detectHorizontalDragGestures(
                         onDragEnd = {
