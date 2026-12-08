@@ -60,7 +60,6 @@ fun AddTaskDialog(
     var timeIso by rememberSaveable { mutableStateOf<String?>(null) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
-    var showPostponeDatePicker by rememberSaveable { mutableStateOf(false) }
     val date = dateIso?.let(LocalDate::parse)
     val time = timeIso?.let(LocalTime::parse)
     val today = LocalDate.now()
@@ -222,8 +221,19 @@ fun TaskSheet(
     var time by rememberSaveable(task.line) { mutableStateOf(task.time?.toString()) }
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
     var showPostponeDatePicker by rememberSaveable { mutableStateOf(false) }
+    var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    fun hasChanges(): Boolean =
+        title.trim() != task.title ||
+            date != task.date?.toString() ||
+            time != task.time?.toString() ||
+            priority != (task.priority?.toString() ?: "")
+
+    val attemptDismiss: () -> Unit = {
+        if (hasChanges()) showDiscardDialog = true else onDismiss()
+    }
+
+    ModalBottomSheet(onDismissRequest = attemptDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -415,12 +425,21 @@ fun TaskSheet(
                 }
             }
 
+            if (hasChanges()) {
+                Text(
+                    text = strings.unsavedChanges,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
+
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 TextButton(onClick = onDelete) {
                     Text(strings.delete, color = MaterialTheme.colorScheme.error)
                 }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(strings.cancel) }
+                TextButton(onClick = attemptDismiss) { Text(strings.cancel) }
                 Spacer(Modifier.width(8.dp))
                 Button(
                     onClick = {
@@ -434,6 +453,25 @@ fun TaskSheet(
                 ) { Text(strings.save) }
             }
         }
+    }
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            title = { Text(strings.discardChangesTitle) },
+            text = { Text(strings.discardChangesBody) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDiscardDialog = false
+                        onDismiss()
+                    },
+                ) { Text(strings.discard) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardDialog = false }) { Text(strings.keepEditing) }
+            },
+        )
     }
 
     if (showTimePicker) {

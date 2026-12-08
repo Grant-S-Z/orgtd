@@ -152,6 +152,7 @@ class MainActivity : ComponentActivity() {
                     onSetRemindDateOnly = viewModel::setRemindDateOnly,
                     onSetFileName = viewModel::setFileName,
                     onDismissError = viewModel::clearError,
+                    onGestureHintShown = viewModel::markGestureHintShown,
                 )
                 }
             }

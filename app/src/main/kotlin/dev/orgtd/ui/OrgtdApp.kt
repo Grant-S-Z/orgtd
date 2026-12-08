@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -189,6 +190,7 @@ fun OrgtdApp(
     onSetRemindDateOnly: (Boolean) -> Unit,
     onSetFileName: (String) -> Unit,
     onDismissError: () -> Unit,
+    onGestureHintShown: () -> Unit,
 ) {
     val strings = LocalStrings.current
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -365,6 +367,17 @@ fun OrgtdApp(
         }
     }
 
+    if (state.folderSelected && !state.settings.gestureHintShown && !state.loading && state.tasks.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = onGestureHintShown,
+            title = { Text(strings.gestureHintTitle) },
+            text = { Text(strings.gestureHintBody) },
+            confirmButton = {
+                TextButton(onClick = onGestureHintShown) { Text(strings.gotIt) }
+            },
+        )
+    }
+
     if (showAdd) {
         AddTaskDialog(
             onDismiss = { showAdd = false },
@@ -470,6 +483,7 @@ fun OrgtdApp(
             onArchive = {
                 onArchiveTask(editing.line)
                 editingLine = -1
+                scope.launch { snackbar.showSnackbar(strings.archivedDone) }
             },
             onUnarchive = {
                 onUnarchiveTask(editing.line)
@@ -480,8 +494,16 @@ fun OrgtdApp(
                 state.groups.forEach { add(it.line to it.path) }
             },
             onMoveTo = { listLine ->
+                val label = if (listLine == null) {
+                    strings.ungrouped
+                } else {
+                    state.lists.firstOrNull { it.line == listLine }?.name
+                        ?: state.groups.firstOrNull { it.line == listLine }?.path
+                        ?: strings.ungrouped
+                }
                 onMoveTask(editing.line, listLine)
                 editingLine = -1
+                scope.launch { snackbar.showSnackbar(strings.movedTo(label)) }
             },
         )
     }
@@ -753,7 +775,7 @@ private fun ListsTab(
     val strings = LocalStrings.current
     val lists = state.lists
     if (lists.isEmpty() && state.ungrouped.isEmpty()) {
-        EmptyHint(strings.noLists)
+        EmptyHint(strings.noLists, Icons.AutoMirrored.Filled.List)
         return
     }
 
@@ -932,7 +954,7 @@ private fun SearchTab(
                 .focusRequester(focusRequester),
         )
         if (query.isBlank()) {
-            EmptyHint(strings.searchPrompt)
+            EmptyHint(strings.searchPrompt, Icons.Filled.Search)
         } else {
             // DONE 和已完成项目的任务都可以被搜到；只有归档才彻底消失
             val hits = state.tasks.filter { it.matches(query) && !it.archived }
@@ -1586,13 +1608,21 @@ private fun IosTabBar(selected: Int, onSelect: (Int) -> Unit) {
 }
 
 @Composable
-private fun EmptyHint(text: String) {
-    Box(
+private fun EmptyHint(text: String, icon: ImageVector = Icons.Filled.DateRange) {
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(32.dp),
-        contentAlignment = Alignment.Center,
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.outlineVariant,
+            modifier = Modifier.size(44.dp),
+        )
+        Spacer(Modifier.height(12.dp))
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,

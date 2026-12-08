@@ -94,6 +94,7 @@ data class SettingsUi(
     val uiStyle: UiStyle = UiStyle.APPLE,
     val remindDateOnly: Boolean = false,
     val fileNameValue: String = "gtd.org",
+    val gestureHintShown: Boolean = false,
 )
 
 data class UiState(
@@ -174,6 +175,7 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
         uiStyle = prefs.uiStyle,
         remindDateOnly = prefs.remindDateOnly,
         fileNameValue = prefs.fileName,
+        gestureHintShown = prefs.gestureHintShown,
     )
 
     private fun publishSettings() {
@@ -251,6 +253,11 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setDarkMode(mode: DarkMode) {
         prefs.darkMode = mode
+        publishSettings()
+    }
+
+    fun markGestureHintShown() {
+        prefs.gestureHintShown = true
         publishSettings()
     }
 

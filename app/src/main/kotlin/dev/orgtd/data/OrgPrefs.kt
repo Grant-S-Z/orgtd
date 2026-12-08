@@ -52,6 +52,10 @@ class OrgPrefs(context: Context) {
             ?: Language.SYSTEM
         set(value) = prefs.edit { putString(KEY_LANGUAGE, value.name) }
 
+    var gestureHintShown: Boolean
+        get() = prefs.getBoolean(KEY_GESTURE_HINT, false)
+        set(value) = prefs.edit { putBoolean(KEY_GESTURE_HINT, value) }
+
     var darkMode: DarkMode
         get() = DarkMode.entries.firstOrNull { it.name == prefs.getString(KEY_DARK_MODE, null) }
             ?: DarkMode.SYSTEM
@@ -72,5 +76,6 @@ class OrgPrefs(context: Context) {
         private const val KEY_LANGUAGE = "language"
         private const val KEY_REMIND_DATE_ONLY = "remind_date_only"
         private const val KEY_UI_STYLE = "ui_style"
+        private const val KEY_GESTURE_HINT = "gesture_hint_shown"
     }
 }

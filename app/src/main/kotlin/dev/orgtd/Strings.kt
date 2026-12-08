@@ -81,6 +81,19 @@ class AppStrings(private val en: Boolean) {
     val setTime = s("设置时间", "Set time")
     val clearTime = s("清除时间", "Clear time")
     val clear = s("清除", "Clear")
+    val gestureHintTitle = s("手势提示", "Gesture tips")
+    val gestureHintBody = s(
+        "左滑任务 = 完成，右滑任务 = 推迟一天；长按清单可以拖动排序；列表下拉可以刷新。",
+        "Swipe left to complete a task, swipe right to postpone it by a day; long-press a list to reorder; pull down to refresh.",
+    )
+    val gotIt = s("知道了", "Got it")
+    val unsavedChanges = s("有未保存的修改", "Unsaved changes")
+    val discardChangesTitle = s("放弃未保存的修改？", "Discard unsaved changes?")
+    val discardChangesBody = s("直接关闭会丢失这次编辑。", "Closing now will lose these edits.")
+    val discard = s("放弃修改", "Discard")
+    val keepEditing = s("继续编辑", "Keep editing")
+    val archivedDone = s("已归档", "Archived")
+    fun movedTo(name: String) = s("已移动到 $name", "Moved to $name")
     val postpone = s("推迟到明天", "Postpone to tomorrow")
     val postponeIn3Days = s("推迟 3 天", "Postpone 3 days")
     val postponeInWeek = s("推迟一周", "Postpone a week")
