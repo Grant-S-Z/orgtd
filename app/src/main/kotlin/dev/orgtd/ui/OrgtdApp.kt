@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -41,6 +42,7 @@ import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -1333,31 +1335,88 @@ private fun SwipeableTaskRow(
 
 private enum class SwipeAction { Complete, Postpone }
 
+private data class SwipePalette(
+    /** 行的底色：渐变从这里开始，和卡片融为一体 */
+    val base: Color,
+    val complete: Color,
+    val completeDeep: Color,
+    val postpone: Color,
+    val postponeDeep: Color,
+)
+
 @Composable
-private fun SwipeActionBackground(action: SwipeAction, strings: AppStrings, progress: Float) {
+private fun swipePalette(): SwipePalette {
+    // 用表面亮度判断深色模式（尊重 App 的"外观"设置，不只是系统）
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val apple = LocalAppleStyle.current
+    // 行的底色：iOS 风格是白色卡片，Material 风格是页面背景
+    val base = if (apple) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background
+
+    return if (apple) {
+        // Apple HIG system colors（iOS 浅色/深色成对）
+        if (dark) {
+            SwipePalette(
+                base = base,
+                complete = Color(0xFF30D158),
+                completeDeep = Color(0xFF0B5E27),
+                postpone = Color(0xFFFF9F0A),
+                postponeDeep = Color(0xFF7A3E00),
+            )
+        } else {
+            SwipePalette(
+                base = base,
+                complete = Color(0xFF34C759),
+                completeDeep = Color(0xFF1B7A34),
+                postpone = Color(0xFFFF9500),
+                postponeDeep = Color(0xFFB45309),
+            )
+        }
+    } else {
+        // Material Design 3 的 tonal 绿/橙（500/800，深色用 300/800）
+        if (dark) {
+            SwipePalette(
+                base = base,
+                complete = Color(0xFF81C784),
+                completeDeep = Color(0xFF2E7D32),
+                postpone = Color(0xFFFFB74D),
+                postponeDeep = Color(0xFFB45309),
+            )
+        } else {
+            SwipePalette(
+                base = base,
+                complete = Color(0xFF4CAF50),
+                completeDeep = Color(0xFF2E7D32),
+                postpone = Color(0xFFFF9800),
+                postponeDeep = Color(0xFFB45309),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.SwipeActionBackground(action: SwipeAction, strings: AppStrings, progress: Float) {
     val complete = action == SwipeAction.Complete
-    val edge = if (complete) Color(0xFF34C759) else Color(0xFFFF9F0A)
-    val deep = if (complete) Color(0xFF1E8E3E) else Color(0xFFD97706)
+    val palette = swipePalette()
+    val edge = if (complete) palette.complete else palette.postpone
+    val deep = if (complete) palette.completeDeep else palette.postponeDeep
     val p = progress.coerceIn(0f, 1f)
 
+    // 从行底色渐变到语义色，而不是渐变到透明：整行背景都参与变色
     val gradient = if (complete) {
-        Brush.horizontalGradient(
-            listOf(Color.Transparent, edge.copy(alpha = 0.25f + 0.75f * p), deep),
-        )
+        Brush.horizontalGradient(listOf(palette.base, edge, deep))
     } else {
-        Brush.horizontalGradient(
-            listOf(deep, edge.copy(alpha = 0.25f + 0.75f * p), Color.Transparent),
-        )
+        Brush.horizontalGradient(listOf(deep, edge, palette.base))
     }
 
+    // matchParentSize：背景和整行一样高，避免只覆盖一部分
     Box(
         modifier = Modifier
-            .fillMaxSize()
+            .matchParentSize()
             .drawBehind { drawRect(gradient) },
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
+                .matchParentSize()
                 .padding(horizontal = 20.dp),
             horizontalArrangement = if (complete) Arrangement.End else Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically,

@@ -672,3 +672,13 @@ material3 1.5 提供 `ExperimentalMaterial3ExpressiveApi`（新的动效方案�
 - **新建任务归类**：`AddTaskDialog` 增加目标下拉（未归类 + 清单 + 项目路径），初始值来自当前 FAB 上下文（清单详情 / 项目「+」），初始目标若已失效则回落到未归类。
 - **描述编辑**：`OrgDocument.setBody(target, body)` 只替换 `bodyStart` 到第一个子标题之间的行，计划行/属性抽屉/子标题不受影响；`TaskMapper.bodyText` 读回显示并用于搜索；`TaskSheet` 的备注区改为多行 `OutlinedTextField`，保存时随 `updateTask` 一起提交，并计入未保存判断。
 - **移除详情里的推迟按钮**：任意日期已由日期选择器覆盖，右滑推迟手势保留；删除对应的 `postponeTaskTo` 管道。
+
+## 47. 滑动渐变的高度与配色（2026-12-10）
+
+- **高度问题根因**：`SwipeActionBackground` 用 `fillMaxSize()` 在 `BoxWithConstraints` 里绘制，LazyColumn 的 item 高度无界，背景被测量成内容高度（只有顶部一条），不是整行。改用 `BoxScope.matchParentSize()`，背景在其余子项测量完成后匹配整行高度。
+- **渐变起点**：从 `Color.Transparent` 改为「行底色」（Apple 风格 = `surface`，Material = `background`），这样整行背景从底色平滑过渡到语义色，不会出现透明洞。
+- **配色**：
+  - Apple 风格：iOS HIG system colors，浅色 green `#34C759`/deep `#1B7A34`，orange `#FF9500`/deep `#B45309`；深色 green `#30D158`/deep `#0B5E27`，orange `#FF9F0A`/deep `#7A3E00`。
+  - Material 风格：Material 3 tonal green `#4CAF50`（深色 `#81C784`）、orange `#FF9800`（深色 `#FFB74D`），深色末端用 800 色阶。
+  - 深色判断用 `surface.luminance() < 0.5f`，尊重 App 内「外观」设置而不是只看系统。
+- 模拟器截图验证：浅色完整滑动的整行绿色渐变、深色推迟的橙色渐变均覆盖整行高度。
