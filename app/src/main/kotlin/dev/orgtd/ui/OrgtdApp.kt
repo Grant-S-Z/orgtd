@@ -10,6 +10,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -24,6 +25,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -1232,47 +1234,64 @@ private fun SwipeableTaskRow(
     val strings = LocalStrings.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    val offsetX = remember(task.line) { Animatable(0f) }
     var busy by remember(task.line) { mutableStateOf(false) }
+    var dragging by remember(task.line) { mutableStateOf(false) }
+    var offset by remember(task.line) { mutableFloatStateOf(0f) }
     var tappingDone by remember(task.line) { mutableStateOf(false) }
     val rowAlpha by animateFloatAsState(if (tappingDone) 0.45f else 1f, tween(120), label = "taskAlpha")
 
     BoxWithConstraints(modifier.fillMaxWidth().clipToBounds()) {
         val width = constraints.maxWidth.toFloat()
         val threshold = width * 0.28f
-        val completeProgress = (-offsetX.value / width).coerceIn(0f, 1f)
-        val postponeProgress = (offsetX.value / width).coerceIn(0f, 1f)
+        val completeProgress = (-offset / threshold).coerceIn(0f, 1f)
+        val postponeProgress = (offset / threshold).coerceIn(0f, 1f)
 
-        if (offsetX.value < -4f) {
+        if (offset < -4f) {
             SwipeActionBackground(SwipeAction.Complete, strings, completeProgress)
-        } else if (offsetX.value > 4f && !task.done) {
+        } else if (offset > 4f && !task.done) {
             SwipeActionBackground(SwipeAction.Postpone, strings, postponeProgress)
         }
 
-        fun finish(direction: SwipeAction) {
-            busy = true
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            scope.launch {
-                offsetX.animateTo(
-                    if (direction == SwipeAction.Complete) -width else width,
-                    tween(160),
-                )
-                if (direction == SwipeAction.Complete) onToggle(task.line) else onPostpone(task.line)
-                // 写文件失败、条目还留着时回到原位（成功时这一行已从列表移除）
-                delay(600)
-                offsetX.snapTo(0f)
-                busy = false
+        // 拖拽时直接改 offset（同步、无协程），松手才用 animate() 做动画，避免每帧开协程造成卡顿
+        suspend fun animateOffset(target: Float, spec: androidx.compose.animation.core.AnimationSpec<Float>) {
+            androidx.compose.animation.core.animate(
+                initialValue = offset,
+                targetValue = target,
+                animationSpec = spec,
+            ) { value, _ ->
+                offset = value
             }
         }
 
-        fun springBack() {
-            scope.launch { offsetX.animateTo(0f, spring(dampingRatio = 0.75f, stiffness = 500f)) }
+        fun settle(direction: SwipeAction?) {
+            dragging = false
+            if (direction != null) {
+                busy = true
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                // 立即提交写操作，让 IO 与滑出动画并行；成功时这一行会被移除
+                if (direction == SwipeAction.Complete) onToggle(task.line) else onPostpone(task.line)
+            }
+            scope.launch {
+                when (direction) {
+                    SwipeAction.Complete -> {
+                        animateOffset(-width, tween(140))
+                        delay(450)
+                        offset = 0f
+                        busy = false
+                    }
+                    SwipeAction.Postpone -> {
+                        // 推迟后行还在列表里，弹回原位
+                        animateOffset(0f, spring(dampingRatio = 0.72f, stiffness = 550f))
+                    }
+                    null -> animateOffset(0f, spring(dampingRatio = 0.72f, stiffness = 550f))
+                }
+            }
         }
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .offset { IntOffset(offset.roundToInt(), 0) }
                 .graphicsLayer { alpha = rowAlpha }
                 .semantics {
                     customActions = listOf(
@@ -1288,19 +1307,20 @@ private fun SwipeableTaskRow(
                 }
                 .pointerInput(task.line, width) {
                     detectHorizontalDragGestures(
+                        onDragStart = { if (!busy) dragging = true },
                         onDragEnd = {
+                            if (!dragging) return@detectHorizontalDragGestures
                             when {
-                                offsetX.value < -threshold -> finish(SwipeAction.Complete)
-                                offsetX.value > threshold && !task.done -> finish(SwipeAction.Postpone)
-                                else -> springBack()
+                                offset < -threshold -> settle(SwipeAction.Complete)
+                                offset > threshold && !task.done -> settle(SwipeAction.Postpone)
+                                else -> settle(null)
                             }
                         },
-                        onDragCancel = { springBack() },
+                        onDragCancel = { settle(null) },
                         onHorizontalDrag = { change, dragAmount ->
-                            if (busy) return@detectHorizontalDragGestures
+                            if (!dragging || busy) return@detectHorizontalDragGestures
                             change.consume()
-                            val next = (offsetX.value + dragAmount).coerceIn(-width, width)
-                            scope.launch { offsetX.snapTo(next) }
+                            offset = (offset + dragAmount).coerceIn(-width, width)
                         },
                     )
                 },
@@ -1327,7 +1347,7 @@ private fun SwipeableTaskRow(
                     }
                 },
                 onOpen = onOpen,
-                strike = task.done || tappingDone || offsetX.value < -threshold * 0.3f,
+                strike = task.done || tappingDone || offset < -threshold * 0.3f,
             )
         }
     }
@@ -1402,10 +1422,14 @@ private fun BoxScope.SwipeActionBackground(action: SwipeAction, strings: AppStri
     val p = progress.coerceIn(0f, 1f)
 
     // 从行底色渐变到语义色，而不是渐变到透明：整行背景都参与变色
+    // 随拉伸距离整体变深：p=0 时是行底色，p=1 时接近深色端；
+    // 同时保留一点方向渐变（动作一侧更深），避免看起来是一整块纯色。
+    val tint = lerp(palette.base, edge, p)
+    val tintEdge = lerp(tint, deep, p)
     val gradient = if (complete) {
-        Brush.horizontalGradient(listOf(palette.base, edge, deep))
+        Brush.horizontalGradient(listOf(tint, tintEdge))
     } else {
-        Brush.horizontalGradient(listOf(deep, edge, palette.base))
+        Brush.horizontalGradient(listOf(tintEdge, tint))
     }
 
     // matchParentSize：背景和整行一样高，避免只覆盖一部分

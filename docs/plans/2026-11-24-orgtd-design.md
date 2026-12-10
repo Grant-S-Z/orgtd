@@ -682,3 +682,10 @@ material3 1.5 提供 `ExperimentalMaterial3ExpressiveApi`（新的动效方案�
   - Material 风格：Material 3 tonal green `#4CAF50`（深色 `#81C784`）、orange `#FF9800`（深色 `#FFB74D`），深色末端用 800 色阶。
   - 深色判断用 `surface.luminance() < 0.5f`，尊重 App 内「外观」设置而不是只看系统。
 - 模拟器截图验证：浅色完整滑动的整行绿色渐变、深色推迟的橙色渐变均覆盖整行高度。
+
+## 48. 滑动颜色随距离加深与流畅度（2026-12-10）
+
+- **颜色与距离**：进度改为 `|offset| / threshold`（滑到 28% 宽度触发时为 1）。背景色 = `lerp(base, edge, p)`，动作一侧颜色 = `lerp(tint, deep, p)`，所以滑动距离越大整行越深，而不是静态的左右渐变。
+- **流畅度**：原来 `onHorizontalDrag` 里每个触摸事件都 `scope.launch { offsetX.snapTo() }`，会频繁创建/取消协程造成掉帧。改为 `offset` 直接是 `mutableFloatStateOf`，拖动时同步更新；松手后用一次 `animate(offset, target, spec)` 收尾。
+- **完成时机**：松手越过阈值时立即调用 `onToggle` 开始写文件，同时并行播放滑出动画；写完后列表项移除，动画期间不再阻塞等待 IO。
+- 验证：模拟器同一任务分别在约 120px 和 280px 拉动截图，行背景从浅绿变到饱和深绿；拖动过程无跳变。
