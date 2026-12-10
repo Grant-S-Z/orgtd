@@ -23,10 +23,10 @@ orgtd is not another task database. It reads and writes your existing `gtd.org` 
 
 - Four views: Today / This week / All / Done, with overdue highlighting and nested subtasks.
 - Completing a task moves it below the last open task in the same list/project, keeping done items sunk to the bottom of the org file.
-- Create tasks with any date and an optional time (date and time pickers in the add dialog), rename, reschedule, set priority, delete with undo.
+- Create tasks with any date, an optional time and a destination list/project; rename, reschedule, set priority, edit notes, delete with undo.
 - Move a task (with its subtasks) to another list or back to Unfiled from the detail sheet.
 - Swipe left to complete, swipe right to postpone by one day; the detail sheet offers 1 / 3 / 7-day postpone.
-- The detail sheet shows the body text under the heading, preserving line breaks.
+- The detail sheet lets you view and edit the body text under the heading; it is written back as plain lines and included in search.
 - Multi-level headings become subtasks. When every direct subtask is done, the parent task is completed automatically; reopening a subtask reopens the parent.
 - A three-level layout (category → project → task) is supported: project headings are shown as sections with their own open/done counts, and task meta shows the full path such as `Work / IRF`.
 - Projects can be marked complete manually with a `:PROJECT_DONE:` tag on the project heading (never automatic). Their tasks are then hidden from Today / This week / All, but they stay searchable (like DONE tasks) and remain visible in the list detail; only archiving makes a task disappear completely. Removing the tag restores the project.

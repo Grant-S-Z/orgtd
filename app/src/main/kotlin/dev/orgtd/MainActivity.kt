@@ -129,7 +129,6 @@ class MainActivity : ComponentActivity() {
                     onAddTaskToList = viewModel::addTaskToList,
                     onUpdateTask = viewModel::updateTask,
                     onPostponeTask = viewModel::postponeTask,
-                    onPostponeTaskTo = viewModel::postponeTaskTo,
                     onSetReminderBefore = viewModel::setReminderBefore,
                     onArchiveTask = viewModel::archiveTask,
                     onUnarchiveTask = viewModel::unarchiveTask,

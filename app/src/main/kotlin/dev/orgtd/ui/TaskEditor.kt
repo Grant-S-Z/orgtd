@@ -177,7 +177,9 @@ private fun DateTimeFields(
 @Composable
 fun AddTaskDialog(
     onDismiss: () -> Unit,
-    onConfirm: (String, LocalDate?, LocalTime?) -> Unit,
+    destinations: List<Pair<Int?, String>>,
+    initialDestination: Int?,
+    onConfirm: (String, LocalDate?, LocalTime?, Int?) -> Unit,
 ) {
     val strings = LocalStrings.current
     var title by rememberSaveable { mutableStateOf("") }
@@ -185,6 +187,12 @@ fun AddTaskDialog(
     var timeIso by rememberSaveable { mutableStateOf<String?>(null) }
     val date = dateIso?.let(LocalDate::parse)
     val time = timeIso?.let(LocalTime::parse)
+    var destination by rememberSaveable {
+        mutableStateOf(initialDestination?.takeIf { line -> destinations.any { it.first == line } })
+    }
+    var showDestinationMenu by rememberSaveable { mutableStateOf(false) }
+    val destinationLabel = destinations.firstOrNull { it.first == destination }?.second
+        ?: strings.ungrouped
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -199,6 +207,37 @@ fun AddTaskDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(strings.categoryLabel, style = MaterialTheme.typography.labelLarge)
+                    Spacer(Modifier.width(12.dp))
+                    Box {
+                        TextButton(onClick = { showDestinationMenu = true }) {
+                            Text(destinationLabel)
+                        }
+                        DropdownMenu(
+                            expanded = showDestinationMenu,
+                            onDismissRequest = { showDestinationMenu = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(strings.ungrouped) },
+                                onClick = {
+                                    destination = null
+                                    showDestinationMenu = false
+                                },
+                            )
+                            destinations.forEach { (line, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        destination = line
+                                        showDestinationMenu = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
                 DateTimeFields(
                     date = date,
                     time = time,
@@ -210,7 +249,7 @@ fun AddTaskDialog(
         confirmButton = {
             TextButton(
                 enabled = title.isNotBlank(),
-                onClick = { onConfirm(title.trim(), date, time) },
+                onClick = { onConfirm(title.trim(), date, time, destination) },
             ) { Text(strings.add) }
         },
         dismissButton = {
@@ -224,10 +263,8 @@ fun AddTaskDialog(
 fun TaskSheet(
     task: TaskUi,
     onDismiss: () -> Unit,
-    onSave: (String, LocalDate?, LocalTime?, Char?) -> Unit,
+    onSave: (String, LocalDate?, LocalTime?, Char?, String) -> Unit,
     onDelete: () -> Unit,
-    onPostpone: (Long) -> Unit,
-    onPostponeDate: (LocalDate) -> Unit,
     onReminderBefore: (Boolean) -> Unit,
     onArchive: () -> Unit,
     onUnarchive: () -> Unit,
@@ -243,14 +280,15 @@ fun TaskSheet(
     var date by rememberSaveable(task.line) { mutableStateOf(task.date?.toString()) }
     var priority by rememberSaveable(task.line) { mutableStateOf(task.priority?.toString() ?: "") }
     var time by rememberSaveable(task.line) { mutableStateOf(task.time?.toString()) }
-    var showPostponeDatePicker by rememberSaveable { mutableStateOf(false) }
+    var description by rememberSaveable(task.line) { mutableStateOf(task.body) }
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
 
     fun hasChanges(): Boolean =
         title.trim() != task.title ||
             date != task.date?.toString() ||
             time != task.time?.toString() ||
-            priority != (task.priority?.toString() ?: "")
+            priority != (task.priority?.toString() ?: "") ||
+            description.trimEnd() != task.body
 
     val attemptDismiss: () -> Unit = {
         if (hasChanges()) showDiscardDialog = true else onDismiss()
@@ -281,20 +319,15 @@ fun TaskSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            if (task.body.isNotBlank()) {
-                Spacer(Modifier.height(16.dp))
-                Text(strings.notesLabel, style = MaterialTheme.typography.labelLarge)
-                Text(
-                    text = task.body,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 220.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(top = 6.dp),
-                )
-            }
+            Spacer(Modifier.height(16.dp))
+            OutlinedTextField(
+                value = description,
+                onValueChange = { description = it },
+                label = { Text(strings.notesLabel) },
+                minLines = 3,
+                maxLines = 8,
+                modifier = Modifier.fillMaxWidth(),
+            )
 
             Spacer(Modifier.height(20.dp))
             DateTimeFields(
@@ -362,63 +395,6 @@ fun TaskSheet(
                 ) { Text(if (task.archived) strings.unarchive else strings.archive) }
             }
 
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth()) {
-                var postponeMenu by rememberSaveable { mutableStateOf(false) }
-                TextButton(
-                    onClick = { postponeMenu = true },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(strings.postpone) }
-                DropdownMenu(expanded = postponeMenu, onDismissRequest = { postponeMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(strings.postpone) },
-                        onClick = { postponeMenu = false; onPostpone(1) },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(strings.postponeIn3Days) },
-                        onClick = { postponeMenu = false; onPostpone(3) },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(strings.postponeInWeek) },
-                        onClick = { postponeMenu = false; onPostpone(7) },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(strings.postponeToDate) },
-                        onClick = { postponeMenu = false; showPostponeDatePicker = true },
-                    )
-                }
-            }
-
-            if (showPostponeDatePicker) {
-                val pickerState = rememberDatePickerState(
-                    initialSelectedDateMillis = LocalDate.now()
-                        .plusDays(1)
-                        .atStartOfDay(ZoneOffset.UTC)
-                        .toInstant()
-                        .toEpochMilli(),
-                )
-                DatePickerDialog(
-                    onDismissRequest = { showPostponeDatePicker = false },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                pickerState.selectedDateMillis?.let { millis ->
-                                    onPostponeDate(
-                                        Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate(),
-                                    )
-                                }
-                                showPostponeDatePicker = false
-                            },
-                        ) { Text(strings.confirm) }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showPostponeDatePicker = false }) { Text(strings.cancel) }
-                    },
-                ) {
-                    DatePicker(state = pickerState)
-                }
-            }
-
             if (hasChanges()) {
                 Text(
                     text = strings.unsavedChanges,
@@ -442,6 +418,7 @@ fun TaskSheet(
                             date?.let { LocalDate.parse(it) },
                             time?.let { LocalTime.parse(it) },
                             priority.firstOrNull(),
+                            description.trimEnd(),
                         )
                     },
                 ) { Text(strings.save) }

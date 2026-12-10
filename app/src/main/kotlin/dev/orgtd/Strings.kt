@@ -73,6 +73,7 @@ class AppStrings(private val en: Boolean) {
     val priorityLabel = s("优先级", "Priority")
     val timeLabel = s("时间", "Time")
     val notesLabel = s("备注", "Notes")
+    val categoryLabel = s("归类", "List")
     val archive = s("归档", "Archive")
     val unarchive = s("取消归档", "Unarchive")
     val archived = s("已归档", "Archived")

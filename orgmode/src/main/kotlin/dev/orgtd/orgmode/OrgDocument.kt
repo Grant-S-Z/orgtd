@@ -88,6 +88,45 @@ class OrgDocument private constructor(val lines: List<String>) {
         return doc
     }
 
+    /**
+     * 替换标题下面的正文（描述）。
+     *
+     * 只动 [Headline.bodyStart] 到第一个子标题之间的内容：计划行、属性抽屉、子标题都不受影响。
+     */
+    fun setBody(target: Headline, body: String): OrgDocument {
+        val childStart = entries
+            .firstOrNull {
+                it.lineIndex > target.lineIndex &&
+                    it.lineIndex < target.endExclusive &&
+                    it.level > target.level
+            }
+            ?.lineIndex ?: target.endExclusive
+        val start = target.bodyStart.coerceIn(target.lineIndex + 1, childStart)
+        val nl = newline(lines)
+
+        val wanted = body.replace("\r\n", "\n")
+            .split("\n")
+            .map { it.trimEnd() }
+            .dropLastWhile { it.isEmpty() }
+
+        val current = lines.subList(start, childStart)
+            .map { lineText(it).trimEnd() }
+            .dropLastWhile { it.isEmpty() }
+        if (current == wanted) return this
+
+        val out = lines.toMutableList()
+        out.subList(start, childStart).clear()
+
+        val inserted = ArrayList<String>(wanted.size + 1)
+        wanted.forEach { inserted += if (it.isEmpty()) nl else it + nl }
+        if (childStart < target.endExclusive && inserted.isNotEmpty()) {
+            // 正文和子标题之间留一个空行
+            inserted += nl
+        }
+        out.addAll(start, inserted)
+        return OrgDocument(out)
+    }
+
     /** 在标题行末尾添加标签（已存在则不动）。 */
     fun addTag(target: Headline, tag: String): OrgDocument {
         if (target.tags.any { it.equals(tag, ignoreCase = true) }) return this

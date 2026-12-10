@@ -665,3 +665,10 @@ material3 1.5 提供 `ExperimentalMaterial3ExpressiveApi`（新的动效方案�
 - **日期时间选择器复用**：抽成 `DateTimeFields(date, time, onDateChange, onTimeChange)`（无/今天/明天/后天/自选日期 + 时刻选择/清除），AddTaskDialog 与 TaskSheet 共用，删除两处重复实现。
 - **无障碍**：`IosCheckbox` 改用 `toggleable(role = Checkbox)`；任务行通过 `semantics { customActions }` 暴露「完成 / 推迟」自定义动作，TalkBack 可直接触发。
 - **tab 切换**：切换底部 tab 时内容透明度 0.55 → 1 的 150ms 动画。
+
+## 46. 滑动视觉、归类与描述编辑（2026-12-10）
+
+- **滑动背景**：`SwipeActionBackground` 改为 `drawBehind` 水平渐变（完成 `Transparent → #34C759 → #1E8E3E`，推迟反向橙），铺满整行宽度；图标（Check / DateRange）与标签随进度调 alpha 和缩放。`BoxWithConstraints` 加 `clipToBounds()`，滑动中的行内容不再溢出卡片。
+- **新建任务归类**：`AddTaskDialog` 增加目标下拉（未归类 + 清单 + 项目路径），初始值来自当前 FAB 上下文（清单详情 / 项目「+」），初始目标若已失效则回落到未归类。
+- **描述编辑**：`OrgDocument.setBody(target, body)` 只替换 `bodyStart` 到第一个子标题之间的行，计划行/属性抽屉/子标题不受影响；`TaskMapper.bodyText` 读回显示并用于搜索；`TaskSheet` 的备注区改为多行 `OutlinedTextField`，保存时随 `updateTask` 一起提交，并计入未保存判断。
+- **移除详情里的推迟按钮**：任意日期已由日期选择器覆盖，右滑推迟手势保留；删除对应的 `postponeTaskTo` 管道。

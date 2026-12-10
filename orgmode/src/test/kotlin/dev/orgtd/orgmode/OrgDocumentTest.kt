@@ -202,6 +202,33 @@ class OrgDocumentTest {
     }
 
     @Test
+    fun `setBody 替换正文并保留计划行和子任务`() {
+        val doc = OrgDocument.parse(
+            "* Work\n** TODO 父任务\n  :PROPERTIES:\n  :ID: x\n  :END:\nSCHEDULED: <2026-12-10 Thu>\n旧正文\n*** TODO 子任务\n",
+        )
+        val parent = doc.entries.first { it.title == "父任务" }
+
+        val updated = doc.setBody(parent, "第一行\n第二行").serialize()
+        assertTrue(updated.contains("SCHEDULED: <2026-12-10 Thu>\n第一行\n第二行\n\n*** TODO 子任务"))
+        assertTrue(updated.contains(":ID: x"))
+        assertTrue(!updated.contains("旧正文"))
+    }
+
+    @Test
+    fun `setBody 传空字符串清除正文`() {
+        val doc = OrgDocument.parse("* Work\n** TODO 任务\n正文\n* Next\n")
+        val entry = doc.entries.first { it.title == "任务" }
+        assertEquals("* Work\n** TODO 任务\n* Next\n", doc.setBody(entry, "").serialize())
+    }
+
+    @Test
+    fun `setBody 内容未变时不动文件`() {
+        val doc = OrgDocument.parse("* Work\n** TODO 任务\n正文\n")
+        val entry = doc.entries.first { it.title == "任务" }
+        assertEquals(doc.serialize(), doc.setBody(entry, "正文").serialize())
+    }
+
+    @Test
     fun `CANCELED 被识别为关键字`() {
         val doc = OrgDocument.parse("* Work\n** CANCELED 放弃的任务\n")
         assertEquals("CANCELED", doc.entries[1].keyword)

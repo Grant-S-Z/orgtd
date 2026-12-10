@@ -20,6 +20,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -55,6 +58,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -179,9 +183,8 @@ fun OrgtdApp(
     onToggle: (Int) -> Unit,
     onAddTask: (String, LocalDate?, LocalTime?) -> Unit,
     onAddTaskToList: (String, LocalDate?, LocalTime?, Int) -> Unit,
-    onUpdateTask: (Int, String, LocalDate?, LocalTime?, Char?) -> Unit,
+    onUpdateTask: (Int, String, LocalDate?, LocalTime?, Char?, String) -> Unit,
     onPostponeTask: (Int, Long) -> Unit,
-    onPostponeTaskTo: (Int, LocalDate) -> Unit,
     onSetReminderBefore: (Int, Boolean) -> Unit,
     onArchiveTask: (Int) -> Unit,
     onUnarchiveTask: (Int) -> Unit,
@@ -479,9 +482,14 @@ fun OrgtdApp(
     if (showAdd) {
         AddTaskDialog(
             onDismiss = { showAdd = false },
-            onConfirm = { title, date, time ->
-                val target = addScope
-                if (target == UNSCOPED) {
+            destinations = buildList {
+                state.lists.forEach { add(it.line to it.name) }
+                state.groups.forEach { add(it.line to it.path) }
+            },
+            initialDestination = if (addScope == UNSCOPED) null else addScope,
+            onConfirm = { title, date, time, destination ->
+                val target = destination
+                if (target == null) {
                     onAddTask(title, date, time)
                 } else {
                     onAddTaskToList(title, date, time, target)
@@ -562,19 +570,11 @@ fun OrgtdApp(
         TaskSheet(
             task = editing,
             onDismiss = { editingLine = -1 },
-            onSave = { title, date, time, priority ->
-                onUpdateTask(editing.line, title, date, time, priority)
+            onSave = { title, date, time, priority, description ->
+                onUpdateTask(editing.line, title, date, time, priority, description)
                 editingLine = -1
             },
             onDelete = { confirmDelete(editing.line) },
-            onPostpone = { days ->
-                onPostponeTask(editing.line, days)
-                editingLine = -1
-            },
-            onPostponeDate = { date ->
-                onPostponeTaskTo(editing.line, date)
-                editingLine = -1
-            },
             onReminderBefore = { enabled ->
                 onSetReminderBefore(editing.line, enabled)
                 editingLine = -1
@@ -1235,7 +1235,7 @@ private fun SwipeableTaskRow(
     var tappingDone by remember(task.line) { mutableStateOf(false) }
     val rowAlpha by animateFloatAsState(if (tappingDone) 0.45f else 1f, tween(120), label = "taskAlpha")
 
-    BoxWithConstraints(modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier.fillMaxWidth().clipToBounds()) {
         val width = constraints.maxWidth.toFloat()
         val threshold = width * 0.28f
         val completeProgress = (-offsetX.value / width).coerceIn(0f, 1f)
@@ -1336,22 +1336,62 @@ private enum class SwipeAction { Complete, Postpone }
 @Composable
 private fun SwipeActionBackground(action: SwipeAction, strings: AppStrings, progress: Float) {
     val complete = action == SwipeAction.Complete
-    Row(
+    val edge = if (complete) Color(0xFF34C759) else Color(0xFFFF9F0A)
+    val deep = if (complete) Color(0xFF1E8E3E) else Color(0xFFD97706)
+    val p = progress.coerceIn(0f, 1f)
+
+    val gradient = if (complete) {
+        Brush.horizontalGradient(
+            listOf(Color.Transparent, edge.copy(alpha = 0.25f + 0.75f * p), deep),
+        )
+    } else {
+        Brush.horizontalGradient(
+            listOf(deep, edge.copy(alpha = 0.25f + 0.75f * p), Color.Transparent),
+        )
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                (if (complete) Color(0xFF34C759) else Color(0xFFFF9F0A))
-                    .copy(alpha = 0.35f + 0.65f * progress.coerceIn(0f, 1f)),
-            )
-            .padding(horizontal = 20.dp),
-        horizontalArrangement = if (complete) Arrangement.End else Arrangement.Start,
-        verticalAlignment = Alignment.CenterVertically,
+            .drawBehind { drawRect(gradient) },
     ) {
-        Text(
-            text = if (complete) strings.swipeComplete else strings.swipePostpone,
-            color = Color.White,
-            style = MaterialTheme.typography.labelLarge,
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp),
+            horizontalArrangement = if (complete) Arrangement.End else Arrangement.Start,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val tint = Color.White.copy(alpha = p)
+            val iconModifier = Modifier
+                .size(22.dp)
+                .graphicsLayer {
+                    scaleX = 0.7f + 0.3f * p
+                    scaleY = 0.7f + 0.3f * p
+                }
+            if (complete) {
+                Text(
+                    text = strings.swipeComplete,
+                    color = tint,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.Filled.Check, contentDescription = null, tint = tint, modifier = iconModifier)
+            } else {
+                Icon(
+                    Icons.Filled.DateRange,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = iconModifier,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = strings.swipePostpone,
+                    color = tint,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
     }
 }
 

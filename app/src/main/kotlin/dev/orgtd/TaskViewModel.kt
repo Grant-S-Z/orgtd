@@ -376,7 +376,14 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun updateTask(line: Int, title: String, date: LocalDate?, time: LocalTime?, priority: Char?) =
+    fun updateTask(
+        line: Int,
+        title: String,
+        date: LocalDate?,
+        time: LocalTime?,
+        priority: Char?,
+        description: String,
+    ) =
         mutate(line) { doc, at ->
             var working = doc
             var entry = working.entryAt(at) ?: return@mutate working
@@ -406,7 +413,7 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
             if (priority != entry.priority) {
                 working = working.setPriority(entry, priority)
             }
-            working
+            working.setBody(working.entryAt(at) ?: return@mutate working, description)
         }
 
     fun archiveTask(line: Int) = mutate(line) { doc, at ->
@@ -425,12 +432,6 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
     fun postponeTask(line: Int, days: Long = 1) = mutate(line) { doc, at ->
         if (doc.entryAt(at) == null) error(strings.staleTask)
         TaskMutations.postpone(doc, at, LocalDate.now().plusDays(days))
-    }
-
-    /** 推迟到指定日期。 */
-    fun postponeTaskTo(line: Int, date: LocalDate) = mutate(line) { doc, at ->
-        if (doc.entryAt(at) == null) error(strings.staleTask)
-        TaskMutations.postpone(doc, at, date)
     }
 
     /** 给任务加/去「提前 5 分钟提醒」（org 的 warning：`-5m`）。 */
