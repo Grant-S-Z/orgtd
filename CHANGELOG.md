@@ -1,6 +1,6 @@
 # 更新日志
 
-## 未发布
+## v0.2.6（2026-12-10）
 
 - 滑动背景改为整行高度的渐变（用 `matchParentSize` 铺满整行），并且从行底色渐变到语义色，不再出现只有顶部一条色带的问题。
 - 滑动配色参考成熟设计系统：Apple 风格用 iOS HIG 的 systemGreen / systemOrange（浅色 #34C759 / #FF9500，深色 #30D158 / #FF9F0A）；Material 风格用 Material 3 tonal 绿（#4CAF50 / #81C784）与橙（#FF9800 / #FFB74D），深色模式配更深的渐变末端。
