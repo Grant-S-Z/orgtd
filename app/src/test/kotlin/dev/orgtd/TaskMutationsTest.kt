@@ -1,6 +1,7 @@
 package dev.orgtd
 
 import dev.orgtd.orgmode.OrgDocument
+import java.time.LocalDate
 import java.time.LocalDateTime
 import org.junit.Assert.assertTrue
 import org.junit.Test
