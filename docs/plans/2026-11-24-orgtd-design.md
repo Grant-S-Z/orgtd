@@ -714,3 +714,15 @@ material3 1.5 提供 `ExperimentalMaterial3ExpressiveApi`（新的动效方案�
   - 分类 chip 的位置用 `boundsInRoot()` 记录，卡片中心点与 chip 矩形做命中测试。
 - 移动复用 `onMoveTask`（`OrgDocument.moveTask`），完成后 snackbar 提示「已移动到 X」。
 - 新建任务弹窗的 Column 加 `verticalScroll`，小屏/大字体时归类行也能访问到。
+
+## 51. 今日日志（2026-12-11）
+
+- **数据位置**：`gtd.org` 末尾的保留区 `* Log`，按天用 `** YYYY-MM-DD Ddd` 数据树组织，每天下分 `*** Done`（自动汇总的完成任务）和 `*** Notes`（随手记）。
+- **读取**：`OrgDocument.logDays()` 扫描 `* Log` 子树，返回每天的 done/notes 列表；`UiState.logDays` 随刷新更新。
+- **写入**：`OrgDocument.appendDailyLog(date, done, notes)`：
+  - 没有 `* Log` 时在文件末尾创建；
+  - 当天不存在则追加，存在则整段替换（保留其它日期）；
+  - 自动完成清单由 ViewModel 从 `CLOSED` 时间生成，格式 `HH:mm 任务标题 · 清单 / 项目`。
+- **UI**：底部新增「日志」tab（顺序改为 今天 / 清单 / 日志 / 搜索）。页面顶部自动列出今天完成的任务，下面是「随手记」多行输入 + 「写入今日日志」按钮，底部列出以前的日志（只读）。
+- **保留区**：`TaskMapper` 把 `* Log`、`* Archived`、`* 已删除`、`* Deleted` 的子树排除出任务/清单/项目视图，避免日志的 `*** Done` 之类被当成项目。
+- 验证：模拟器上写了一条笔记，文件生成 `* Log / ** 2026-12-11 Fri / *** Done ... / *** Notes ...`，Lists 页只剩真实清单。

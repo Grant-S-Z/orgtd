@@ -40,6 +40,17 @@ class TaskMapperTest {
     }
 
     @Test
+    fun `Log 与归档区不参与任务和清单`() {
+        val doc = OrgDocument.parse(
+            "* Work\n** TODO 真任务\n* Log\n** 2026-12-11 Fri\n*** Done\n- 09:12 真任务\n* Archived\n** 归档项目\n",
+        )
+        val tasks = TaskMapper.toTasks(doc)
+        assertEquals(listOf("真任务"), tasks.map { it.title })
+        assertEquals(listOf("Work"), TaskMapper.toLists(doc, tasks).map { it.name })
+        assertTrue(TaskMapper.toGroups(doc, tasks).isEmpty())
+    }
+
+    @Test
     fun `CANCELED 任务不显示也不当成项目`() {
         val doc = OrgDocument.parse(
             "* Work\n** IRF\n*** CANCELED 放弃\nSCHEDULED: <2026-12-08 Tue>\n*** TODO 保留\n",

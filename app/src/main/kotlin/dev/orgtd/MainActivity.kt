@@ -153,6 +153,7 @@ class MainActivity : ComponentActivity() {
                     onSetFileName = viewModel::setFileName,
                     onDismissError = viewModel::clearError,
                     onGestureHintShown = viewModel::markGestureHintShown,
+                    onSaveLog = viewModel::saveTodayLog,
                 )
                 }
             }

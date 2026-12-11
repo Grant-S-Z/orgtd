@@ -16,14 +16,17 @@ object TaskMapper {
     private val COMPLETED_PROJECT_TAGS = setOf("PROJECT_DONE", "ARCHIVE")
 
     fun toTasks(doc: OrgDocument): List<TaskUi> {
-        val lists = doc.entries.filter { it.isList }
-        val projects = doc.entries.filter { it.isProject }
+        val reserved = reservedRanges(doc)
+        val lists = doc.entries.filter { it.isList && !insideReserved(it, reserved) }
+        val projects = doc.entries.filter { it.isProject && !insideReserved(it, reserved) }
         val archivedRoots = doc.entries.filter {
             it.properties.containsKey("ARCHIVE_TIME") || it.properties.containsKey("ARCHIVED_AT")
         }
 
         // CANCELED 只是让 org 文件保留历史，App 里不显示
-        return doc.entries.filter { it.isTask && it.keyword != "CANCELED" }.map { headline ->
+        return doc.entries.filter {
+            it.isTask && it.keyword != "CANCELED" && !insideReserved(it, reserved)
+        }.map { headline ->
             val list = nearestAncestor(lists, headline.lineIndex)
             val project = nearestAncestor(projects, headline.lineIndex)
             val completed = isCompleted(project) || isCompleted(list)
@@ -57,7 +60,7 @@ object TaskMapper {
     }
 
     fun toLists(doc: OrgDocument, tasks: List<TaskUi>): List<ListUi> =
-        doc.entries.filter { it.isList }.map { list ->
+        doc.entries.filter { it.isList && !insideReserved(it, reservedRanges(doc)) }.map { list ->
             val scoped = tasks.filter {
                 it.line > list.lineIndex && it.line < list.endExclusive &&
                     !it.projectCompleted && !it.archived
@@ -66,8 +69,9 @@ object TaskMapper {
         }
 
     fun toGroups(doc: OrgDocument, tasks: List<TaskUi>): List<GroupUi> {
-        val lists = doc.entries.filter { it.isList }
-        return doc.entries.filter { it.isProject }.map { project ->
+        val reserved = reservedRanges(doc)
+        val lists = doc.entries.filter { it.isList && !insideReserved(it, reserved) }
+        return doc.entries.filter { it.isProject && !insideReserved(it, reserved) }.map { project ->
             val list = nearestAncestor(lists, project.lineIndex)
             val scoped = tasks.filter { it.projectLine == project.lineIndex && !it.archived }
             GroupUi(
@@ -82,6 +86,20 @@ object TaskMapper {
             )
         }
     }
+
+    /** 保留区：Log 数据树、归档区、软删除清单，不参与清单/项目/任务视图。 */
+    private fun reservedRanges(doc: OrgDocument): List<Headline> =
+        doc.entries.filter {
+            it.level == 1 && (
+                it.title.equals("Log", ignoreCase = true) ||
+                    it.title.equals("Archived", ignoreCase = true) ||
+                    it.title == "已删除" ||
+                    it.title.equals("Deleted", ignoreCase = true)
+                )
+        }
+
+    private fun insideReserved(headline: Headline, reserved: List<Headline>): Boolean =
+        reserved.any { headline.lineIndex >= it.lineIndex && headline.lineIndex < it.endExclusive }
 
     private fun nearestAncestor(entries: List<Headline>, line: Int): Headline? =
         entries

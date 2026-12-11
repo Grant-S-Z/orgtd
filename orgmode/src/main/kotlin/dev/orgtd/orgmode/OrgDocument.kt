@@ -127,6 +127,130 @@ class OrgDocument private constructor(val lines: List<String>) {
         return OrgDocument(out)
     }
 
+    /** 读取文件里 `* Log` 数据树的日志（按文件顺序）。 */
+    fun logDays(): List<LogDay> {
+        val range = logRange() ?: return emptyList()
+        val days = ArrayList<LogDay>()
+        var currentDate: LocalDate? = null
+        var currentDone = ArrayList<String>()
+        var currentNotes = ArrayList<String>()
+        var section: String? = null
+
+        fun flush() {
+            val date = currentDate ?: return
+            days += LogDay(date, currentDone.toList(), currentNotes.toList())
+        }
+
+        for (i in range.first until range.second) {
+            val text = lineText(lines[i]).trim()
+            HEADLINE_RE.find(text)?.let { match ->
+                when (match.groupValues[1].length) {
+                    2 -> {
+                        flush()
+                        currentDate = DATE_PREFIX.find(match.groupValues[2].trim())?.value?.let {
+                            runCatching { LocalDate.parse(it) }.getOrNull()
+                        }
+                        currentDone = ArrayList()
+                        currentNotes = ArrayList()
+                        section = null
+                    }
+                    3 -> {
+                        section = match.groupValues[2].trim().lowercase(Locale.ENGLISH)
+                    }
+                }
+                return@let
+            }
+
+            if (text.startsWith("- ")) {
+                val item = text.removePrefix("- ").trim()
+                if (item.isNotEmpty()) {
+                    if (section == "done" || section == "完成") {
+                        currentDone += item
+                    } else {
+                        currentNotes += item
+                    }
+                }
+            }
+        }
+        flush()
+        return days
+    }
+
+    /**
+     * 写入/更新某天的日志：
+     * `** 2026-12-11 Fri` → `*** Done` 列表 + `*** Notes` 列表。
+     * 已存在的当天条目会被替换，其它日期不受影响。
+     */
+    fun appendDailyLog(date: LocalDate, done: List<String>, notes: List<String>): OrgDocument {
+        if (done.isEmpty() && notes.isEmpty()) return this
+
+        var doc = ensureLogHeading()
+        val nl = newline(doc.lines)
+        val dateTitle = OrgTime.formatDate(date)
+
+        doc = doc.ensureLogHeading()
+        val log = doc.entries.firstOrNull { it.level == 1 && it.title.equals(LOG_HEADING, true) }
+            ?: return doc
+        val day = doc.entries.firstOrNull {
+            it.level == 2 &&
+                it.lineIndex > log.lineIndex &&
+                it.lineIndex < log.endExclusive &&
+                it.title.startsWith(dateTitle)
+        }
+
+        val block = ArrayList<String>()
+        block += "** $dateTitle$nl"
+        if (done.isNotEmpty()) {
+            block += "*** Done$nl"
+            done.forEach { block += "- $it$nl" }
+        }
+        if (notes.isNotEmpty()) {
+            block += nl
+            block += "*** Notes$nl"
+            notes.forEach { block += "- $it$nl" }
+        }
+
+        val out = doc.lines.toMutableList()
+        if (day != null) {
+            out.subList(day.lineIndex, day.endExclusive).clear()
+            out.addAll(day.lineIndex, block)
+            return OrgDocument(out)
+        }
+
+        // 新的一天追加到 Log 子树末尾
+        val insertAt = log.endExclusive.coerceIn(0, out.size)
+        val inserted = ArrayList<String>(block.size + 1)
+        // 空 Log 子树里第一天紧贴 Log 标题，之后的天之间留空行
+        if (insertAt > log.lineIndex + 1 && !out[insertAt - 1].isBlank()) inserted += nl
+        inserted += block
+        out.addAll(insertAt, inserted)
+        return OrgDocument(out)
+    }
+
+    private fun ensureLogHeading(): OrgDocument {
+        if (entries.any { it.level == 1 && it.title.equals(LOG_HEADING, true) }) return this
+        val out = lines.toMutableList()
+        val nl = newline(out)
+        while (out.isNotEmpty() && out.last().isEmpty()) out.removeAt(out.size - 1)
+        if (out.isNotEmpty() && out.last().isNotBlank()) out += nl
+        out += "* $LOG_HEADING$nl"
+        return OrgDocument(out)
+    }
+
+    private fun logRange(): Pair<Int, Int>? {
+        val indices = lines.indices.filter { i ->
+            HEADLINE_RE.find(lineText(lines[i]))?.groupValues?.get(1)?.length == 1 &&
+                HEADLINE_RE.find(lineText(lines[i]))?.groupValues?.get(2)?.trim()
+                    ?.equals(LOG_HEADING, true) == true
+        }
+        if (indices.isEmpty()) return null
+        val start = indices.first()
+        val end = lines.indices.firstOrNull { i ->
+            i > start && HEADLINE_RE.find(lineText(lines[i]))?.groupValues?.get(1)?.length == 1
+        } ?: lines.size
+        return start + 1 to end
+    }
+
     /** 在标题行末尾添加标签（已存在则不动）。 */
     fun addTag(target: Headline, tag: String): OrgDocument {
         if (target.tags.any { it.equals(tag, ignoreCase = true) }) return this
@@ -657,6 +781,8 @@ private val HEADLINE_RE = Regex("""^(\*+)[ \t]+(.*)$""")
 private val KEYWORD_RE = Regex("""^([A-Z][A-Z0-9]*)(?:[ \t]+|$)""")
 private val PRIORITY_RE = Regex("""^\[#([A-Z])\][ \t]*""")
 private const val ARCHIVE_HEADING = "Archived"
+private const val LOG_HEADING = "Log"
+private val DATE_PREFIX = Regex("""^\d{4}-\d{2}-\d{2}""")
 
 private val ARCHIVE_PROPERTY_KEYS = setOf("ARCHIVE_TIME", "ARCHIVE_FILE", "ARCHIVE_CATEGORY")
 

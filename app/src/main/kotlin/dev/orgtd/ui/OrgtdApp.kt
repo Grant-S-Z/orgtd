@@ -71,6 +71,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
@@ -150,12 +151,14 @@ private const val UNSCOPED = Int.MIN_VALUE
 private enum class Tab(val icon: ImageVector) {
     Today(Icons.Filled.DateRange),
     Lists(Icons.AutoMirrored.Filled.List),
+    Log(Icons.Filled.Edit),
     Search(Icons.Filled.Search),
 }
 
 private fun Tab.label(strings: AppStrings): String = when (this) {
     Tab.Today -> strings.today
     Tab.Lists -> strings.lists
+    Tab.Log -> strings.log
     Tab.Search -> strings.search
 }
 
@@ -219,6 +222,7 @@ fun OrgtdApp(
     onSetFileName: (String) -> Unit,
     onDismissError: () -> Unit,
     onGestureHintShown: () -> Unit,
+    onSaveLog: (String) -> Unit,
 ) {
     val strings = LocalStrings.current
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -344,7 +348,7 @@ fun OrgtdApp(
                     )
                 }
 
-                state.folderSelected && tab != Tab.Search -> OrgtdFab(
+                state.folderSelected && tab != Tab.Search && tab != Tab.Log -> OrgtdFab(
                     onClick = {
                         if (tab == Tab.Lists) {
                             showAddList = true
@@ -473,12 +477,22 @@ fun OrgtdApp(
                     onReorder = onReorderList,
                     onRefresh = onRefresh,
                 )
-                else -> SearchTab(
+                tab == Tab.Log -> LogTab(
+                    state = state,
+                    onSaveLog = { notes ->
+                        onSaveLog(notes)
+                        scope.launch { snackbar.showSnackbar(strings.logSaved) }
+                    },
+                )
+
+                tab == Tab.Search -> SearchTab(
                     state = state,
                     onToggle = onToggle,
                     onOpen = { editingLine = it },
                     onPostpone = { onPostponeTask(it, 1) },
                 )
+
+                else -> Unit
             }
         }
     }
@@ -1059,6 +1073,110 @@ private fun ReorderableRow(
     ) { content() }
 }
 
+
+@Composable
+private fun LogTab(
+    state: UiState,
+    onSaveLog: (String) -> Unit,
+) {
+    val strings = LocalStrings.current
+    val today = LocalDate.now()
+    val existing = state.logDays.firstOrNull { it.date == today }
+    var notes by rememberSaveable(existing?.notes?.joinToString("\n") ?: "") {
+        mutableStateOf(existing?.notes?.joinToString("\n").orEmpty())
+    }
+    val done = state.tasks
+        .filter { it.done && it.closed?.toLocalDate() == today }
+        .sortedBy { it.closed }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+    ) {
+        Text(strings.todayDoneTitle, style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(6.dp))
+        if (done.isEmpty()) {
+            Text(
+                text = strings.noDoneToday,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            done.forEach { task ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    task.closed?.toLocalTime()?.let {
+                        Text(
+                            text = formatTime(it),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.width(52.dp),
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(task.title, style = MaterialTheme.typography.bodyMedium)
+                        task.projectPath()?.let {
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+        Text(strings.logNotes, style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(
+            value = notes,
+            onValueChange = { notes = it },
+            placeholder = { Text(strings.logNotesHint) },
+            minLines = 3,
+            maxLines = 8,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = { onSaveLog(notes) }) { Text(strings.saveTodayLog) }
+        if (existing != null) {
+            Text(
+                text = strings.logAlreadySaved,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+
+        Spacer(Modifier.height(24.dp))
+        HorizontalDivider()
+        Spacer(Modifier.height(12.dp))
+        Text(strings.logHistory, style = MaterialTheme.typography.titleMedium)
+        val previous = state.logDays.filter { it.date != today }.sortedByDescending { it.date }
+        if (previous.isEmpty()) {
+            Text(
+                text = strings.noLogHistory,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        } else {
+            previous.forEach { day ->
+                Text(
+                    text = dev.orgtd.orgmode.OrgTime.formatDate(day.date),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
+                )
+                day.done.forEach { Text("· $it", style = MaterialTheme.typography.bodySmall) }
+                day.notes.forEach { Text("· $it", style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+    }
+}
 
 @Composable
 private fun SearchTab(

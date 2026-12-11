@@ -106,6 +106,7 @@ data class UiState(
     val tasks: List<TaskUi> = emptyList(),
     val lists: List<ListUi> = emptyList(),
     val groups: List<GroupUi> = emptyList(),
+    val logDays: List<dev.orgtd.orgmode.LogDay> = emptyList(),
     val settings: SettingsUi = SettingsUi(),
     val sourceLabel: String = "",
     val offline: Boolean = false,
@@ -261,6 +262,27 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
     fun setTidyOnDone(enabled: Boolean) {
         prefs.tidyOnDone = enabled
         publishSettings()
+    }
+
+    /** 生成/更新今天的日志（完成清单 + 随手记写入 `* Log`）。 */
+    fun saveTodayLog(notes: String) {
+        val today = LocalDate.now()
+        val doneLines = _state.value.tasks
+            .filter { it.done && it.closed?.toLocalDate() == today }
+            .sortedBy { it.closed }
+            .map { task ->
+                val time = task.closed?.toLocalTime()
+                    ?.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+                    ?: ""
+                val path = task.projectPath()
+                buildString {
+                    if (time.isNotEmpty()) append(time).append(' ')
+                    append(task.title)
+                    if (!path.isNullOrBlank()) append(" · ").append(path)
+                }
+            }
+        val noteLines = notes.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        mutate(NO_TARGET) { doc, _ -> doc.appendDailyLog(today, doneLines, noteLines) }
     }
 
     fun markGestureHintShown() {
@@ -631,6 +653,7 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
                 tasks = tasks,
                 lists = TaskMapper.toLists(doc, tasks),
                 groups = TaskMapper.toGroups(doc, tasks),
+                logDays = doc.logDays(),
                 sourceLabel = src.label,
                 offline = snapshot.fromCache,
             )
@@ -662,6 +685,7 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
                 tasks = tasks,
                 lists = TaskMapper.toLists(doc, tasks),
                 groups = TaskMapper.toGroups(doc, tasks),
+                logDays = doc.logDays(),
                 sourceLabel = sourceLabel,
                 offline = offline,
             )

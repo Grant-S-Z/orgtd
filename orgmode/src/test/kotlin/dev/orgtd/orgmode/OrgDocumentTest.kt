@@ -228,6 +228,41 @@ class OrgDocumentTest {
         assertEquals(doc.serialize(), doc.setBody(entry, "正文").serialize())
     }
 
+    // ------------------------------------------------------------ 日志
+
+    @Test
+    fun `写入日志生成 Log 数据树`() {
+        val doc = OrgDocument.parse("* Work\n** TODO 任务\n")
+        val updated = doc.appendDailyLog(
+            LocalDate.of(2026, 12, 11),
+            listOf("09:12 任务一 · Work / IRF"),
+            listOf("讨论 IRF 拟合方案"),
+        ).serialize()
+
+        assertTrue(updated.contains("* Log\n** 2026-12-11 Fri\n*** Done\n- 09:12 任务一 · Work / IRF"))
+        assertTrue(updated.contains("*** Notes\n- 讨论 IRF 拟合方案"))
+    }
+
+    @Test
+    fun `同一天重复写入会更新并保留其它天`() {
+        val doc = OrgDocument.parse("* Log\n** 2026-12-10 Thu\n*** Done\n- 旧任务\n")
+        val updated = doc.appendDailyLog(LocalDate.of(2026, 12, 10), listOf("新任务"), emptyList()).serialize()
+
+        assertTrue(updated.contains("** 2026-12-10 Thu\n*** Done\n- 新任务"))
+        assertTrue(!updated.contains("旧任务"))
+    }
+
+    @Test
+    fun `logDays 能读回完成与笔记`() {
+        val doc = OrgDocument.parse(
+            "* Log\n** 2026-12-11 Fri\n*** Done\n- 09:12 任务一\n*** Notes\n- 读书\n- 开会\n",
+        )
+        val day = doc.logDays().single()
+        assertEquals(LocalDate.of(2026, 12, 11), day.date)
+        assertEquals(listOf("09:12 任务一"), day.done)
+        assertEquals(listOf("读书", "开会"), day.notes)
+    }
+
     @Test
     fun `CANCELED 被识别为关键字`() {
         val doc = OrgDocument.parse("* Work\n** CANCELED 放弃的任务\n")
