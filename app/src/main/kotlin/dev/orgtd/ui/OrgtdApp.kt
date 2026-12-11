@@ -1,7 +1,9 @@
 package dev.orgtd.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -107,6 +109,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -138,6 +142,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val NO_DETAIL = Int.MIN_VALUE
+
+private val LocalTaskLongPress = staticCompositionLocalOf<((TaskUi) -> Unit)?> { null }
 private const val UNGROUPED_LIST = -1
 private const val UNSCOPED = Int.MIN_VALUE
 
@@ -225,6 +231,7 @@ fun OrgtdApp(
     var deletingLine by rememberSaveable { mutableIntStateOf(-1) }
     var detailLine by rememberSaveable { mutableIntStateOf(NO_DETAIL) }
     var addScope by rememberSaveable { mutableIntStateOf(UNSCOPED) }
+    var movingTask by remember { mutableStateOf<TaskUi?>(null) }
 
     val inDetail = detailLine != NO_DETAIL
     val wide = LocalConfiguration.current.screenWidthDp >= 600
@@ -267,6 +274,10 @@ fun OrgtdApp(
         }
     }
 
+    CompositionLocalProvider(
+        LocalTaskLongPress provides { task -> movingTask = task },
+    ) {
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
@@ -609,6 +620,32 @@ fun OrgtdApp(
                 scope.launch { snackbar.showSnackbar(strings.movedTo(label)) }
             },
         )
+    }
+
+    TaskMoveDialog(
+        task = movingTask ?: return@Box,
+        destinations = buildList {
+            state.lists.forEach { add(it.line to it.name) }
+            state.groups.forEach { add(it.line to it.path) }
+        },
+        onDismiss = { movingTask = null },
+        onMove = { destination ->
+            val task = movingTask
+            val label = if (destination == null) {
+                strings.ungrouped
+            } else {
+                state.lists.firstOrNull { it.line == destination }?.name
+                    ?: state.groups.firstOrNull { it.line == destination }?.path
+                    ?: strings.ungrouped
+            }
+            if (task != null) {
+                onMoveTask(task.line, destination)
+                scope.launch { snackbar.showSnackbar(strings.movedTo(label)) }
+            }
+            movingTask = null
+        },
+    )
+    }
     }
 }
 
@@ -1328,6 +1365,7 @@ private fun SwipeableTaskRow(
             TaskRow(
                 task = task,
                 today = today,
+                onLongClick = LocalTaskLongPress.current?.let { callback -> { callback(task) } },
                 onToggle = {
                     if (task.done) {
                         onToggle(task.line)
@@ -1478,6 +1516,7 @@ private fun BoxScope.SwipeActionBackground(action: SwipeAction, strings: AppStri
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TaskRow(
     task: TaskUi,
@@ -1485,6 +1524,7 @@ private fun TaskRow(
     onToggle: (Int) -> Unit,
     onOpen: (Int) -> Unit,
     strike: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val strings = LocalStrings.current
     val overdue = !task.done && task.date != null && task.date.isBefore(today)
@@ -1493,7 +1533,10 @@ private fun TaskRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onOpen(task.line) }
+                .combinedClickable(
+                    onClick = { onOpen(task.line) },
+                    onLongClick = onLongClick,
+                )
                 .padding(
                     start = 4.dp + ((task.level - 1).coerceAtLeast(0) * 14).dp,
                     end = 16.dp,
@@ -1527,7 +1570,10 @@ private fun TaskRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onOpen(task.line) }
+            .combinedClickable(
+                onClick = { onOpen(task.line) },
+                onLongClick = onLongClick,
+            )
             .padding(
                 start = ((task.level - 1).coerceAtLeast(0) * 14).dp,
                 top = 8.dp,

@@ -703,3 +703,14 @@ material3 1.5 提供 `ExperimentalMaterial3ExpressiveApi`（新的动效方案�
 
 - VM 的 `postponeTask` 与通知上的「推迟」动作共用该规则；通知文案从「推迟到明天」改为「推迟」。
 - 补了四种情况的单测。
+
+## 50. 长按拖动到分类（2026-12-11）
+
+- 任务行用 `combinedClickable(onClick = 打开详情, onLongClick = 长按回调)`；`LocalTaskLongPress` CompositionLocal 把回调从 OrgtdApp 传到任意任务行，避免在多层列表组件之间层层透传。
+- 长按后弹出全屏 `TaskMoveDialog`：
+  - 顶部提示「长按任务后，把它拖到下面的分类」；
+  - 中间是可拖动的任务卡片（`detectDragGestures`，卡片 280dp 宽，带阴影）；
+  - 底部是分类面板：未归类 + 所有清单 + 所有项目（两列 chip）；拖动卡片时命中分类会高亮，松手移动；直接点分类也可以。
+  - 分类 chip 的位置用 `boundsInRoot()` 记录，卡片中心点与 chip 矩形做命中测试。
+- 移动复用 `onMoveTask`（`OrgDocument.moveTask`），完成后 snackbar 提示「已移动到 X」。
+- 新建任务弹窗的 Column 加 `verticalScroll`，小屏/大字体时归类行也能访问到。

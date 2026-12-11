@@ -74,6 +74,7 @@ class AppStrings(private val en: Boolean) {
     val timeLabel = s("时间", "Time")
     val notesLabel = s("备注", "Notes")
     val categoryLabel = s("归类", "List")
+    val dragToMoveHint = s("长按任务后，把它拖到下面的分类", "Drag the task onto a category below")
     val archive = s("归档", "Archive")
     val unarchive = s("取消归档", "Unarchive")
     val archived = s("已归档", "Archived")

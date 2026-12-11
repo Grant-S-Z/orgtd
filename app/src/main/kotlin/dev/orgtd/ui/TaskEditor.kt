@@ -198,7 +198,7 @@ fun AddTaskDialog(
         onDismissRequest = onDismiss,
         title = { Text(strings.newTask) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
