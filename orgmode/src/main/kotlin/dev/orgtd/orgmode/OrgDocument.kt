@@ -181,16 +181,42 @@ class OrgDocument private constructor(val lines: List<String>) {
      * `** 2026-12-11 Fri` → `*** Done` 列表 + `*** Notes` 列表。
      * 已存在的当天条目会被替换，其它日期不受影响。
      */
-    fun appendDailyLog(date: LocalDate, done: List<String>, notes: List<String>): OrgDocument {
-        if (done.isEmpty() && notes.isEmpty()) return this
+    fun appendDailyLog(date: LocalDate, done: List<String>, notes: List<String>): OrgDocument =
+        writeLogDay(date, done, notes)
 
-        var doc = ensureLogHeading()
-        val nl = newline(doc.lines)
+    /** 自动记录：完成一个任务时往当天 Done 里追加一行（已存在相同行则不重复）。 */
+    fun appendLogDone(date: LocalDate, bullet: String): OrgDocument {
+        val day = logDays().firstOrNull { it.date == date }
+        if (day != null && day.done.contains(bullet)) return this
+        return writeLogDay(date, (day?.done ?: emptyList()) + bullet, day?.notes ?: emptyList())
+    }
+
+    /** 编辑某天的随手记；Done 列表保持不变。 */
+    fun updateLogNotes(date: LocalDate, notes: List<String>): OrgDocument {
+        val day = logDays().firstOrNull { it.date == date } ?: return this
+        return writeLogDay(date, day.done, notes)
+    }
+
+    /** 删除某天的日志条目。 */
+    fun deleteLogDay(date: LocalDate): OrgDocument {
+        val log = entries.firstOrNull { it.level == 1 && it.title.equals(LOG_HEADING, true) } ?: return this
         val dateTitle = OrgTime.formatDate(date)
+        val day = entries.firstOrNull {
+            it.level == 2 &&
+                it.lineIndex > log.lineIndex &&
+                it.lineIndex < log.endExclusive &&
+                it.title.startsWith(dateTitle)
+        } ?: return this
+        val out = lines.toMutableList()
+        out.subList(day.lineIndex, day.endExclusive).clear()
+        return OrgDocument(out)
+    }
 
-        doc = doc.ensureLogHeading()
+    private fun writeLogDay(date: LocalDate, done: List<String>, notes: List<String>): OrgDocument {
+        var doc = ensureLogHeading()
         val log = doc.entries.firstOrNull { it.level == 1 && it.title.equals(LOG_HEADING, true) }
             ?: return doc
+        val dateTitle = OrgTime.formatDate(date)
         val day = doc.entries.firstOrNull {
             it.level == 2 &&
                 it.lineIndex > log.lineIndex &&
@@ -198,6 +224,11 @@ class OrgDocument private constructor(val lines: List<String>) {
                 it.title.startsWith(dateTitle)
         }
 
+        if (done.isEmpty() && notes.isEmpty()) {
+            return if (day != null) doc.deleteLogDay(date) else doc
+        }
+
+        val nl = newline(doc.lines)
         val block = ArrayList<String>()
         block += "** $dateTitle$nl"
         if (done.isNotEmpty()) {
@@ -205,7 +236,7 @@ class OrgDocument private constructor(val lines: List<String>) {
             done.forEach { block += "- $it$nl" }
         }
         if (notes.isNotEmpty()) {
-            block += nl
+            if (done.isNotEmpty()) block += nl
             block += "*** Notes$nl"
             notes.forEach { block += "- $it$nl" }
         }
@@ -214,16 +245,19 @@ class OrgDocument private constructor(val lines: List<String>) {
         if (day != null) {
             out.subList(day.lineIndex, day.endExclusive).clear()
             out.addAll(day.lineIndex, block)
+            val after = day.lineIndex + block.size
+            if (after < out.size && !out[after].isBlank()) out.add(after, nl)
             return OrgDocument(out)
         }
 
-        // 新的一天追加到 Log 子树末尾
         val insertAt = log.endExclusive.coerceIn(0, out.size)
         val inserted = ArrayList<String>(block.size + 1)
         // 空 Log 子树里第一天紧贴 Log 标题，之后的天之间留空行
         if (insertAt > log.lineIndex + 1 && !out[insertAt - 1].isBlank()) inserted += nl
         inserted += block
         out.addAll(insertAt, inserted)
+        val after = insertAt + inserted.size
+        if (after < out.size && !out[after].isBlank()) out.add(after, nl)
         return OrgDocument(out)
     }
 

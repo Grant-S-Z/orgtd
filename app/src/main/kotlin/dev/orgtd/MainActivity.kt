@@ -150,10 +150,13 @@ class MainActivity : ComponentActivity() {
                     onSetUiStyle = viewModel::setUiStyle,
                     onSetRemindDateOnly = viewModel::setRemindDateOnly,
                     onSetTidyOnDone = viewModel::setTidyOnDone,
+                    onSetAutoLogDone = viewModel::setAutoLogDone,
                     onSetFileName = viewModel::setFileName,
                     onDismissError = viewModel::clearError,
                     onGestureHintShown = viewModel::markGestureHintShown,
                     onSaveLog = viewModel::saveTodayLog,
+                    onUpdateLogDay = viewModel::updateLogDayNotes,
+                    onDeleteLogDay = viewModel::deleteLogDay,
                 )
                 }
             }

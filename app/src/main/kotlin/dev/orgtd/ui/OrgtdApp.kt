@@ -219,10 +219,13 @@ fun OrgtdApp(
     onSetUiStyle: (UiStyle) -> Unit,
     onSetRemindDateOnly: (Boolean) -> Unit,
     onSetTidyOnDone: (Boolean) -> Unit,
+    onSetAutoLogDone: (Boolean) -> Unit,
     onSetFileName: (String) -> Unit,
     onDismissError: () -> Unit,
     onGestureHintShown: () -> Unit,
     onSaveLog: (String) -> Unit,
+    onUpdateLogDay: (LocalDate, String) -> Unit,
+    onDeleteLogDay: (LocalDate) -> Unit,
 ) {
     val strings = LocalStrings.current
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -483,6 +486,14 @@ fun OrgtdApp(
                         onSaveLog(notes)
                         scope.launch { snackbar.showSnackbar(strings.logSaved) }
                     },
+                    onUpdateLogDay = { date, notes ->
+                        onUpdateLogDay(date, notes)
+                        scope.launch { snackbar.showSnackbar(strings.logSaved) }
+                    },
+                    onDeleteLogDay = { date ->
+                        onDeleteLogDay(date)
+                        scope.launch { snackbar.showSnackbar(strings.logDeleted) }
+                    },
                 )
 
                 tab == Tab.Search -> SearchTab(
@@ -547,6 +558,7 @@ fun OrgtdApp(
             onSetUiStyle = onSetUiStyle,
             onSetRemindDateOnly = onSetRemindDateOnly,
             onSetTidyOnDone = onSetTidyOnDone,
+            onSetAutoLogDone = onSetAutoLogDone,
             onSetFileName = onSetFileName,
             onUseInternal = onUseInternal,
             onExportFile = onExportFile,
@@ -1078,9 +1090,13 @@ private fun ReorderableRow(
 private fun LogTab(
     state: UiState,
     onSaveLog: (String) -> Unit,
+    onUpdateLogDay: (LocalDate, String) -> Unit,
+    onDeleteLogDay: (LocalDate) -> Unit,
 ) {
     val strings = LocalStrings.current
     val today = LocalDate.now()
+    var editingDay by remember { mutableStateOf<dev.orgtd.orgmode.LogDay?>(null) }
+    var deletingDay by remember { mutableStateOf<dev.orgtd.orgmode.LogDay?>(null) }
     val existing = state.logDays.firstOrNull { it.date == today }
     var notes by rememberSaveable(existing?.notes?.joinToString("\n") ?: "") {
         mutableStateOf(existing?.notes?.joinToString("\n").orEmpty())
@@ -1165,16 +1181,82 @@ private fun LogTab(
             )
         } else {
             previous.forEach { day ->
-                Text(
-                    text = dev.orgtd.orgmode.OrgTime.formatDate(day.date),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = dev.orgtd.orgmode.OrgTime.formatDate(day.date),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { editingDay = day }) { Text(strings.editLog) }
+                    TextButton(onClick = { deletingDay = day }) {
+                        Text(strings.delete, color = MaterialTheme.colorScheme.error)
+                    }
+                }
                 day.done.forEach { Text("· $it", style = MaterialTheme.typography.bodySmall) }
                 day.notes.forEach { Text("· $it", style = MaterialTheme.typography.bodySmall) }
             }
         }
+    }
+
+    editingDay?.let { day ->
+        var notesText by rememberSaveable(day.date) {
+            mutableStateOf(day.notes.joinToString("\n"))
+        }
+        AlertDialog(
+            onDismissRequest = { editingDay = null },
+            title = { Text(dev.orgtd.orgmode.OrgTime.formatDate(day.date)) },
+            text = {
+                Column {
+                    day.done.forEach {
+                        Text("· $it", style = MaterialTheme.typography.bodySmall)
+                    }
+                    OutlinedTextField(
+                        value = notesText,
+                        onValueChange = { notesText = it },
+                        label = { Text(strings.logNotes) },
+                        minLines = 3,
+                        maxLines = 8,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onUpdateLogDay(day.date, notesText)
+                        editingDay = null
+                    },
+                ) { Text(strings.save) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingDay = null }) { Text(strings.cancel) }
+            },
+        )
+    }
+
+    deletingDay?.let { day ->
+        AlertDialog(
+            onDismissRequest = { deletingDay = null },
+            title = { Text(strings.deleteLogTitle) },
+            text = { Text(strings.deleteLogMessage) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteLogDay(day.date)
+                        deletingDay = null
+                    },
+                ) { Text(strings.delete) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingDay = null }) { Text(strings.cancel) }
+            },
+        )
     }
 }
 

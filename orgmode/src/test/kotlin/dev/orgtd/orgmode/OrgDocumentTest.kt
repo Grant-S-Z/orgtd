@@ -264,6 +264,40 @@ class OrgDocumentTest {
     }
 
     @Test
+    fun `appendLogDone 自动追加且不重复`() {
+        val date = LocalDate.of(2026, 12, 11)
+        val doc = OrgDocument.parse("* Work\n** TODO 任务\n")
+        val first = doc.appendLogDone(date, "14:37 任务 · Work")
+        val second = first.appendLogDone(date, "14:37 任务 · Work").serialize()
+
+        assertEquals(1, Regex("- 14:37 任务 · Work").findAll(second).count())
+        assertTrue(second.contains("* Log\n** 2026-12-11 Fri\n*** Done"))
+    }
+
+    @Test
+    fun `updateLogNotes 保留 Done 列表`() {
+        val date = LocalDate.of(2026, 12, 11)
+        val doc = OrgDocument.parse("* Log\n** 2026-12-11 Fri\n*** Done\n- 任务\n*** Notes\n- 旧笔记\n")
+        val updated = doc.updateLogNotes(date, listOf("新笔记")).serialize()
+
+        assertTrue(updated.contains("*** Done\n- 任务"))
+        assertTrue(updated.contains("*** Notes\n- 新笔记"))
+        assertTrue(!updated.contains("旧笔记"))
+    }
+
+    @Test
+    fun `deleteLogDay 只删除当天`() {
+        val doc = OrgDocument.parse(
+            "* Log\n** 2026-12-10 Thu\n*** Done\n- 旧\n** 2026-12-11 Fri\n*** Done\n- 新\n* Work\n",
+        )
+        val updated = doc.deleteLogDay(LocalDate.of(2026, 12, 11)).serialize()
+
+        assertTrue(updated.contains("** 2026-12-10 Thu"))
+        assertTrue(!updated.contains("2026-12-11"))
+        assertTrue(updated.contains("* Work"))
+    }
+
+    @Test
     fun `CANCELED 被识别为关键字`() {
         val doc = OrgDocument.parse("* Work\n** CANCELED 放弃的任务\n")
         assertEquals("CANCELED", doc.entries[1].keyword)

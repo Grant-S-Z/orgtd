@@ -52,6 +52,10 @@ class OrgPrefs(context: Context) {
             ?: Language.SYSTEM
         set(value) = prefs.edit { putString(KEY_LANGUAGE, value.name) }
 
+    var autoLogDone: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_LOG_DONE, true)
+        set(value) = prefs.edit { putBoolean(KEY_AUTO_LOG_DONE, value) }
+
     var tidyOnDone: Boolean
         get() = prefs.getBoolean(KEY_TIDY_ON_DONE, true)
         set(value) = prefs.edit { putBoolean(KEY_TIDY_ON_DONE, value) }
@@ -82,5 +86,6 @@ class OrgPrefs(context: Context) {
         private const val KEY_UI_STYLE = "ui_style"
         private const val KEY_GESTURE_HINT = "gesture_hint_shown"
         private const val KEY_TIDY_ON_DONE = "tidy_on_done"
+        private const val KEY_AUTO_LOG_DONE = "auto_log_done"
     }
 }

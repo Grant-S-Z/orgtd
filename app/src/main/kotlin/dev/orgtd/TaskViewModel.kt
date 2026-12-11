@@ -96,6 +96,7 @@ data class SettingsUi(
     val fileNameValue: String = "gtd.org",
     val gestureHintShown: Boolean = false,
     val tidyOnDone: Boolean = true,
+    val autoLogDone: Boolean = true,
 )
 
 data class UiState(
@@ -179,6 +180,7 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
         fileNameValue = prefs.fileName,
         gestureHintShown = prefs.gestureHintShown,
         tidyOnDone = prefs.tidyOnDone,
+        autoLogDone = prefs.autoLogDone,
     )
 
     private fun publishSettings() {
@@ -259,6 +261,11 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
         publishSettings()
     }
 
+    fun setAutoLogDone(enabled: Boolean) {
+        prefs.autoLogDone = enabled
+        publishSettings()
+    }
+
     fun setTidyOnDone(enabled: Boolean) {
         prefs.tidyOnDone = enabled
         publishSettings()
@@ -284,6 +291,13 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
         val noteLines = notes.lines().map { it.trim() }.filter { it.isNotEmpty() }
         mutate(NO_TARGET) { doc, _ -> doc.appendDailyLog(today, doneLines, noteLines) }
     }
+
+    fun updateLogDayNotes(date: LocalDate, notes: String) {
+        val noteLines = notes.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        mutate(NO_TARGET) { doc, _ -> doc.updateLogNotes(date, noteLines) }
+    }
+
+    fun deleteLogDay(date: LocalDate) = mutate(NO_TARGET) { doc, _ -> doc.deleteLogDay(date) }
 
     fun markGestureHintShown() {
         prefs.gestureHintShown = true
@@ -378,8 +392,21 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------------------------------------------------------- 写入
 
     fun toggle(line: Int) = mutate(line) { doc, at ->
-        if (doc.entryAt(at) == null) error(strings.staleTask)
-        TaskMutations.toggle(doc, at, LocalDateTime.now(), prefs.tidyOnDone)
+        val entry = doc.entryAt(at) ?: error(strings.staleTask)
+        val now = LocalDateTime.now()
+        val before = TaskMapper.toTasks(doc).firstOrNull { it.line == at && it.title == entry.title }
+        val toggled = TaskMutations.toggle(doc, at, now, prefs.tidyOnDone)
+
+        val after = TaskMapper.toTasks(toggled)
+            .firstOrNull { before != null && it.title == before.title && it.done }
+        if (before != null && !before.done && after != null && prefs.autoLogDone) {
+            toggled.appendLogDone(
+                now.toLocalDate(),
+                LogLine.completion(after.title, after.projectPath(), after.closed ?: now),
+            )
+        } else {
+            toggled
+        }
     }
 
     fun addTask(title: String, date: LocalDate?, time: LocalTime? = null) {

@@ -726,3 +726,13 @@ material3 1.5 提供 `ExperimentalMaterial3ExpressiveApi`（新的动效方案�
 - **UI**：底部新增「日志」tab（顺序改为 今天 / 清单 / 日志 / 搜索）。页面顶部自动列出今天完成的任务，下面是「随手记」多行输入 + 「写入今日日志」按钮，底部列出以前的日志（只读）。
 - **保留区**：`TaskMapper` 把 `* Log`、`* Archived`、`* 已删除`、`* Deleted` 的子树排除出任务/清单/项目视图，避免日志的 `*** Done` 之类被当成项目。
 - 验证：模拟器上写了一条笔记，文件生成 `* Log / ** 2026-12-11 Fri / *** Done ... / *** Notes ...`，Lists 页只剩真实清单。
+
+## 52. 自动写日志与历史日志编辑（2026-12-11）
+
+- **完成时自动追加**：`OrgPrefs.autoLogDone`（默认 true）控制；VM 的 toggle、桌面组件的 toggle、通知「完成」动作在任务从 TODO → DONE 后调用 `OrgDocument.appendLogDone(date, LogLine.completion(...))`。
+  - 行格式 `HH:mm 标题 · 清单 / 项目`；同一天同一条已完成行不重复追加；
+  - 重复任务（仍保持 TODO）不追加；
+  - 取消完成不写；
+  - "写入今日日志"按钮仍可用于收尾：会用 `CLOSED` 重新生成 Done 并保留/更新 Notes。
+- **历史日志编辑**：`OrgDocument.updateLogNotes(date, notes)` 只替换某天的 Notes 段、保留 Done；`deleteLogDay(date)` 删除某天子树。Log 页历史列表增加「编辑 / 删除」，编辑对话框只改笔记，删除带确认。
+- **格式细节**：替换/插入某天日志时若后面还有其他标题，自动补一个空行，保持日期之间可读。

@@ -5,6 +5,7 @@ import dev.orgtd.Strings
 import dev.orgtd.TaskMapper
 import dev.orgtd.TaskMutations
 import dev.orgtd.TaskUi
+import dev.orgtd.projectPath
 import dev.orgtd.data.OrgPrefs
 import dev.orgtd.data.Sources
 import dev.orgtd.reminder.ReminderScheduler
@@ -73,12 +74,20 @@ object WidgetData {
             val entry = doc.entryAt(line) ?: return@runCatching false
             if (entry.title != title) return@runCatching false
 
-            val next = TaskMutations.toggle(
-                doc,
-                line,
-                LocalDateTime.now(),
-                tidy = OrgPrefs(context).tidyOnDone,
-            )
+            val prefs = OrgPrefs(context)
+            val now = LocalDateTime.now()
+            val before = TaskMapper.toTasks(doc).firstOrNull { it.line == line }
+            val toggled = TaskMutations.toggle(doc, line, now, tidy = prefs.tidyOnDone)
+            val after = TaskMapper.toTasks(toggled)
+                .firstOrNull { before != null && it.title == before.title && it.done }
+            val next = if (before != null && !before.done && after != null && prefs.autoLogDone) {
+                toggled.appendLogDone(
+                    now.toLocalDate(),
+                    dev.orgtd.LogLine.completion(after.title, after.projectPath(), after.closed ?: now),
+                )
+            } else {
+                toggled
+            }
             val text = next.serialize()
             if (text != snapshot.text) source.write(text, snapshot, snapshot.text)
             ReminderScheduler.sync(context, TaskMapper.toTasks(next))

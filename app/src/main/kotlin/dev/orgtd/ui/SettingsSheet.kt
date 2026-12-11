@@ -73,6 +73,7 @@ fun SettingsSheet(
     onSetUiStyle: (UiStyle) -> Unit,
     onSetRemindDateOnly: (Boolean) -> Unit,
     onSetTidyOnDone: (Boolean) -> Unit,
+    onSetAutoLogDone: (Boolean) -> Unit,
     onSetFileName: (String) -> Unit,
     onUseInternal: () -> Unit,
     onExportFile: suspend () -> String?,
@@ -301,6 +302,28 @@ fun SettingsSheet(
                 Switch(
                     checked = settings.tidyOnDone,
                     onCheckedChange = onSetTidyOnDone,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = strings.autoLogDoneLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = strings.autoLogDoneHint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = settings.autoLogDone,
+                    onCheckedChange = onSetAutoLogDone,
                 )
             }
 

@@ -84,6 +84,10 @@ class AppStrings(private val en: Boolean) {
     val logSaved = s("已写入今日日志", "Today's log saved")
     val logAlreadySaved = s("今天已有日志，再次写入会更新自动完成清单并保留手动笔记。", "A log for today exists; writing again updates the completed list and keeps your notes.")
     val logHistory = s("以前的日志", "Previous days")
+    val editLog = s("编辑", "Edit")
+    val deleteLogTitle = s("删除这天的日志？", "Delete this day's log?")
+    val deleteLogMessage = s("只删除日志里的这一天，不影响任务。", "Only this day's log entry is removed; tasks are untouched.")
+    val logDeleted = s("已删除这天的日志", "Log entry deleted")
     val noLogHistory = s("还没有历史日志", "No previous logs yet")
     val archive = s("归档", "Archive")
     val unarchive = s("取消归档", "Unarchive")
@@ -99,6 +103,11 @@ class AppStrings(private val en: Boolean) {
         "Swipe left to complete a task, swipe right to postpone it by a day; long-press a list to reorder; pull down to refresh.",
     )
     val gotIt = s("知道了", "Got it")
+    val autoLogDoneLabel = s("完成时自动写入日志", "Append to today's log on completion")
+    val autoLogDoneHint = s(
+        "勾选完成时，把这条任务追加到「日志」里今天的 Done 列表；可以在日志页查看。",
+        "When you complete a task, append it to today's Done list in the Log tab.",
+    )
     val tidyOnDoneLabel = s("完成后整理到分类底部", "Move completed tasks to the bottom")
     val tidyOnDoneHint = s(
         "勾选完成后，把该条目移到同一分类下最后一个待办之后，让文件里待办在上、已完成沉底。",

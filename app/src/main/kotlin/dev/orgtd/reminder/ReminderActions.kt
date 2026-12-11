@@ -2,6 +2,7 @@ package dev.orgtd.reminder
 
 import android.content.Context
 import dev.orgtd.data.Sources
+import dev.orgtd.projectPath
 import dev.orgtd.orgmode.DateSpec
 import dev.orgtd.orgmode.OrgDocument
 import java.time.LocalDate
@@ -18,12 +19,20 @@ object ReminderActions {
     fun complete(context: Context, title: String): Boolean = update(context) { doc ->
         val entry = doc.entries.firstOrNull { it.isTask && !it.isDone && it.title == title }
             ?: return@update null
-        dev.orgtd.TaskMutations.toggle(
-            doc,
-            entry.lineIndex,
-            LocalDateTime.now(),
-            tidy = dev.orgtd.data.OrgPrefs(context).tidyOnDone,
-        )
+        val prefs = dev.orgtd.data.OrgPrefs(context)
+        val now = LocalDateTime.now()
+        val before = dev.orgtd.TaskMapper.toTasks(doc).firstOrNull { it.line == entry.lineIndex }
+        val toggled = dev.orgtd.TaskMutations.toggle(doc, entry.lineIndex, now, tidy = prefs.tidyOnDone)
+        val after = dev.orgtd.TaskMapper.toTasks(toggled)
+            .firstOrNull { before != null && it.title == before.title && it.done }
+        if (before != null && !before.done && after != null && prefs.autoLogDone) {
+            toggled.appendLogDone(
+                now.toLocalDate(),
+                dev.orgtd.LogLine.completion(after.title, after.projectPath(), after.closed ?: now),
+            )
+        } else {
+            toggled
+        }
     }
 
     fun postpone(context: Context, title: String): Boolean = update(context) { doc ->
