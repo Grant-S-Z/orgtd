@@ -8,6 +8,21 @@ import org.junit.Test
 class TaskMutationsTest {
 
     @Test
+    fun `右滑推迟的日期规则`() {
+        val today = LocalDate.of(2026, 12, 11)
+
+        // 过期任务 → 移到今天（不跳过今天）
+        org.junit.Assert.assertEquals(today, TaskMutations.postponeDate(today.minusDays(3), today))
+        // 今天的任务 → 明天
+        org.junit.Assert.assertEquals(today.plusDays(1), TaskMutations.postponeDate(today, today))
+        // 没有日期 → 明天
+        org.junit.Assert.assertEquals(today.plusDays(1), TaskMutations.postponeDate(null, today))
+        // 未来任务 → 原日期 + 1 天
+        val future = today.plusDays(5)
+        org.junit.Assert.assertEquals(future.plusDays(1), TaskMutations.postponeDate(future, today))
+    }
+
+    @Test
     fun `勾选完成后条目沉到最后一个 TODO 之后`() {
         val doc = OrgDocument.parse("* Work\n** TODO A\n** TODO B\n** DONE 旧完成\n")
         val result = TaskMutations.toggle(doc, 1, LocalDateTime.of(2026, 12, 8, 10, 0)).serialize()

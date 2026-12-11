@@ -258,7 +258,7 @@ class AppStrings(private val en: Boolean) {
     val channelName = s("任务提醒", "Task reminders")
     val channelDescription = s("SCHEDULED / DEADLINE 带时刻的到期提醒", "Reminders for SCHEDULED / DEADLINE entries with a time")
     val actionComplete = s("完成", "Complete")
-    val actionPostpone = s("推迟到明天", "Postpone to tomorrow")
+    val actionPostpone = s("推迟", "Postpone")
     val reminderFallback = s("该做了", "Time to do this")
 
     fun formatReminderTime(dateTime: java.time.LocalDateTime): String =

@@ -34,7 +34,7 @@ object ReminderActions {
 
         val old = target.scheduled
         val spec = DateSpec(
-            date = LocalDate.now().plusDays(1),
+            date = dev.orgtd.TaskMutations.postponeDate(target.date, LocalDate.now()),
             time = old?.time,
             repeater = old?.repeater,
             warning = old?.warning,

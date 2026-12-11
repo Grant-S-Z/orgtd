@@ -428,10 +428,14 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
         doc.unarchive(entry)
     }
 
-    /** 推迟：保留原有时刻与重复规则；没有计划行时补一个日期。 */
+    /** 推迟：保留原有时刻与重复规则；已过期的任务右滑先回到今天。 */
     fun postponeTask(line: Int, days: Long = 1) = mutate(line) { doc, at ->
-        if (doc.entryAt(at) == null) error(strings.staleTask)
-        TaskMutations.postpone(doc, at, LocalDate.now().plusDays(days))
+        val entry = doc.entryAt(at) ?: error(strings.staleTask)
+        TaskMutations.postpone(
+            doc,
+            at,
+            TaskMutations.postponeDate(entry.date, LocalDate.now(), days),
+        )
     }
 
     /** 给任务加/去「提前 5 分钟提醒」（org 的 warning：`-5m`）。 */

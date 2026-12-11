@@ -689,3 +689,17 @@ material3 1.5 提供 `ExperimentalMaterial3ExpressiveApi`（新的动效方案�
 - **流畅度**：原来 `onHorizontalDrag` 里每个触摸事件都 `scope.launch { offsetX.snapTo() }`，会频繁创建/取消协程造成掉帧。改为 `offset` 直接是 `mutableFloatStateOf`，拖动时同步更新；松手后用一次 `animate(offset, target, spec)` 收尾。
 - **完成时机**：松手越过阈值时立即调用 `onToggle` 开始写文件，同时并行播放滑出动画；写完后列表项移除，动画期间不再阻塞等待 IO。
 - 验证：模拟器同一任务分别在约 120px 和 280px 拉动截图，行背景从浅绿变到饱和深绿；拖动过程无跳变。
+
+## 49. 右滑推迟的日期规则（2026-12-11）
+
+`TaskMutations.postponeDate(current, today, days)`：
+
+| 当前日期 | 右滑后的日期 |
+|---|---|
+| 过期（< 今天） | 今天 |
+| 今天 | 明天 |
+| 未来（> 今天） | 当前日期 + 1 天 |
+| 没有日期 | 明天 |
+
+- VM 的 `postponeTask` 与通知上的「推迟」动作共用该规则；通知文案从「推迟到明天」改为「推迟」。
+- 补了四种情况的单测。

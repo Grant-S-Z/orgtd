@@ -35,6 +35,19 @@ object TaskMutations {
         }
     }
 
+    /**
+     * 右滑「推迟一天」的目标日期：
+     * - 已过期（日期早于今天）→ 移到今天，而不是直接跳到明天；
+     * - 今天 → 明天；
+     * - 未来 → 原日期 + days；
+     * - 没有日期 → 今天 + days。
+     */
+    fun postponeDate(current: LocalDate?, today: LocalDate, days: Long = 1): LocalDate {
+        if (current != null && current.isBefore(today)) return today
+        val base = if (current != null && current.isAfter(today)) current else today
+        return base.plusDays(days)
+    }
+
     /** 推迟到指定日期，保留时刻与重复规则。 */
     fun postpone(doc: OrgDocument, line: Int, date: LocalDate): OrgDocument {
         val entry = doc.entryAt(line) ?: return doc
