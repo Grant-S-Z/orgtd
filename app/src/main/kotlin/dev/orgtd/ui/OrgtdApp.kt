@@ -714,7 +714,7 @@ private fun TodayTab(
                         label = { Text(strings.archived) },
                     )
                     Spacer(Modifier.weight(1f))
-                    if (!showArchived && state.completed.isNotEmpty()) {
+                    if (!showArchived && state.archivableCount > 0) {
                         TextButton(onClick = { confirmArchiveAll = true }) { Text(strings.archiveAll) }
                     }
                 }
@@ -734,7 +734,7 @@ private fun TodayTab(
                 AlertDialog(
                     onDismissRequest = { confirmArchiveAll = false },
                     title = { Text(strings.archiveAll) },
-                    text = { Text(strings.archiveAllConfirm(state.completed.size)) },
+                    text = { Text(strings.archiveAllConfirm(state.archivableCount)) },
                     confirmButton = {
                         TextButton(
                             onClick = {

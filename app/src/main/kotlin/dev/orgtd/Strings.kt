@@ -28,9 +28,12 @@ class AppStrings(private val en: Boolean) {
     val lists = s("清单", "Lists")
     fun listProgress(open: Int, done: Int) =
         s("$open 待办 · $done 完成", "$open open · $done done")
-    val archiveAll = s("归档全部已完成", "Archive all completed")
+    val archiveAll = s("归档全部已完成/已取消", "Archive all done/canceled")
     fun archiveAllConfirm(count: Int) =
-        s("归档全部 $count 个已完成任务？归档后可在「已归档」里取消归档。", "Archive all $count completed tasks? You can restore them from Archived later.")
+        s(
+            "归档全部 $count 个已完成或已取消的任务？归档后可在「已归档」里取消归档。",
+            "Archive all $count done or canceled tasks? You can restore them from Archived later.",
+        )
     val moveToList = s("移动到清单", "Move to list")
     val completedProjects = s("已完成项目", "Completed projects")
     val completeProject = s("标记项目完成", "Mark project complete")

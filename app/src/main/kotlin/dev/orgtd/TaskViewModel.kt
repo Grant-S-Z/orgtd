@@ -108,6 +108,7 @@ data class UiState(
     val lists: List<ListUi> = emptyList(),
     val groups: List<GroupUi> = emptyList(),
     val logDays: List<dev.orgtd.orgmode.LogDay> = emptyList(),
+    val archivableCount: Int = 0,
     val settings: SettingsUi = SettingsUi(),
     val sourceLabel: String = "",
     val offline: Boolean = false,
@@ -516,23 +517,9 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** 一次性归档所有已完成、且尚未归档的任务。 */
+    /** 批量归档已完成 + 已取消的任务。 */
     fun archiveAllCompleted() = mutate(NO_TARGET) { doc, _ ->
-        var working = doc
-        while (true) {
-            val archivedRoots = working.entries.filter {
-                it.properties.containsKey("ARCHIVE_TIME") || it.properties.containsKey("ARCHIVED_AT")
-            }
-            val target = working.entries.firstOrNull { entry ->
-                entry.isDone && archivedRoots.none {
-                    entry.lineIndex >= it.lineIndex && entry.lineIndex < it.endExclusive
-                }
-            } ?: break
-
-            val withId = working.ensureId(target)
-            val id = withId.entryAt(target.lineIndex)?.id ?: break
-            working = withId.archive(id, prefs.fileName, LocalDateTime.now())
-        }
-        working
+        ArchiveSweep.archiveAll(doc, prefs.fileName, LocalDateTime.now())
     }
 
     fun deleteTask(line: Int) = mutate(line) { doc, at ->
@@ -681,6 +668,7 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
                 lists = TaskMapper.toLists(doc, tasks),
                 groups = TaskMapper.toGroups(doc, tasks),
                 logDays = doc.logDays(),
+                archivableCount = ArchiveSweep.count(doc),
                 sourceLabel = src.label,
                 offline = snapshot.fromCache,
             )
@@ -713,6 +701,7 @@ class TaskViewModel(app: Application) : AndroidViewModel(app) {
                 lists = TaskMapper.toLists(doc, tasks),
                 groups = TaskMapper.toGroups(doc, tasks),
                 logDays = doc.logDays(),
+                archivableCount = ArchiveSweep.count(doc),
                 sourceLabel = sourceLabel,
                 offline = offline,
             )
